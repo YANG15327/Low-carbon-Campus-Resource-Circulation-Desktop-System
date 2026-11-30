@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS user (
     salt          TEXT    NOT NULL,
     role          TEXT    NOT NULL DEFAULT 'STUDENT'
                           CHECK (role IN ('STUDENT', 'ADMIN')),
-    credit_score  INTEGER NOT NULL DEFAULT 100,
+    credit_score  INTEGER NOT NULL DEFAULT 100
+                          CHECK (credit_score BETWEEN 0 AND 100),
     nickname      TEXT,
     email         TEXT,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -45,6 +46,15 @@ CREATE TABLE IF NOT EXISTS item (
     FOREIGN KEY (category_id) REFERENCES category(id)
 );
 
+-- 物品图片表（每件物品最多一张图片）
+CREATE TABLE IF NOT EXISTS item_image (
+    item_id      INTEGER PRIMARY KEY,
+    content_type TEXT NOT NULL,
+    data         BLOB NOT NULL,
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (item_id) REFERENCES item(id) ON DELETE CASCADE
+);
+
 -- 收藏表
 CREATE TABLE IF NOT EXISTS favorite (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,6 +79,17 @@ CREATE TABLE IF NOT EXISTS flow_record (
     FOREIGN KEY (item_id)  REFERENCES item(id),
     FOREIGN KEY (buyer_id) REFERENCES user(id),
     FOREIGN KEY (seller_id) REFERENCES user(id)
+);
+
+-- 退货退款表（购买后 7 天内可无理由退货）
+CREATE TABLE IF NOT EXISTS refund (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    flow_record_id INTEGER NOT NULL UNIQUE,
+    buyer_id       INTEGER NOT NULL,
+    reason         TEXT,
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (flow_record_id) REFERENCES flow_record(id),
+    FOREIGN KEY (buyer_id)       REFERENCES user(id)
 );
 
 -- 评价表（信用评价）

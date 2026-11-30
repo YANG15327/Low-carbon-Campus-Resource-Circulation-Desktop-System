@@ -10,6 +10,7 @@ import com.campus.recycle.util.PasswordUtil;
 import com.campus.recycle.util.Validator;
 
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * 用户业务逻辑：注册、登录、资料维护与密码修改。
@@ -18,6 +19,8 @@ import java.util.Optional;
  * 的数据合法且安全。</p>
  */
 public class UserService {
+
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final UserDao userDao;
 
@@ -71,7 +74,15 @@ public class UserService {
     /** 更新资料（昵称、邮箱）。 */
     public User updateProfile(int userId, String nickname, String email) {
         requireExist(userId);
-        userDao.updateProfile(userId, nickname, email);
+        if (nickname != null && nickname.trim().length() > 20) {
+            throw new ValidationException("昵称长度不能超过 20 个字符");
+        }
+        if (email != null && !email.isBlank()) {
+            if (email.trim().length() > 100 || !EMAIL_PATTERN.matcher(email.trim()).matches()) {
+                throw new ValidationException("邮箱格式不正确");
+            }
+        }
+        userDao.updateProfile(userId, normalize(nickname), normalize(email));
         return userDao.findById(userId).orElseThrow();
     }
 
@@ -90,5 +101,9 @@ public class UserService {
     private User requireExist(int userId) {
         return userDao.findById(userId)
                 .orElseThrow(() -> new NotFoundException("用户不存在: id=" + userId));
+    }
+
+    private static String normalize(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

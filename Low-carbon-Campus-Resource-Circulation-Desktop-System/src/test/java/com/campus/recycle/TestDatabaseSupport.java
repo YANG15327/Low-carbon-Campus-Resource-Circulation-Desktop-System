@@ -11,13 +11,13 @@ import org.junit.jupiter.api.BeforeEach;
 public abstract class TestDatabaseSupport {
 
     @BeforeEach
-    void setUpDatabase() {
+    protected void setUpDatabase() {
         DBManager.getInstance().configure("jdbc:sqlite::memory:");
         DatabaseInitializer.initSchema();
     }
 
     @AfterEach
-    void tearDownDatabase() {
+    protected void tearDownDatabase() {
         DBManager.getInstance().close();
     }
 }

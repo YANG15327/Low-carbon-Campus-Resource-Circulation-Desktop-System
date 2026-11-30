@@ -16,66 +16,70 @@ import java.util.Optional;
  */
 public class ItemDao extends DaoSupport {
 
+    private static final String SELECT_ITEM =
+            "SELECT i.*, EXISTS(SELECT 1 FROM item_image im WHERE im.item_id = i.id) AS has_image "
+                    + "FROM item i";
+
     public Optional<Item> findById(int id) {
         return queryOptional(
-                "SELECT * FROM item WHERE id = ?",
+                SELECT_ITEM + " WHERE i.id = ?",
                 ps -> ps.setInt(1, id),
-                this::mapRow);
+                ItemDao::mapRow);
     }
 
     public List<Item> findAll() {
-        return queryList("SELECT * FROM item ORDER BY created_at DESC", ps -> {
-        }, this::mapRow);
+        return queryList(SELECT_ITEM + " ORDER BY i.created_at DESC", ps -> {
+        }, ItemDao::mapRow);
     }
 
     public List<Item> findBySeller(int sellerId) {
         return queryList(
-                "SELECT * FROM item WHERE seller_id = ? ORDER BY created_at DESC",
+                SELECT_ITEM + " WHERE i.seller_id = ? ORDER BY i.created_at DESC",
                 ps -> ps.setInt(1, sellerId),
-                this::mapRow);
+                ItemDao::mapRow);
     }
 
     /**
      * 动态组合检索条件：分类 / 关键词（名称、描述、标签模糊匹配）/ 价格区间 / 状态 / 卖家。
      */
     public List<Item> search(ItemSearchCriteria c) {
-        StringBuilder sql = new StringBuilder("SELECT * FROM item WHERE 1 = 1");
+        StringBuilder sql = new StringBuilder(SELECT_ITEM).append(" WHERE 1 = 1");
         List<Object> params = new ArrayList<>();
 
         if (c.getCategoryId() != null) {
-            sql.append(" AND category_id = ?");
+            sql.append(" AND i.category_id = ?");
             params.add(c.getCategoryId());
         }
         if (c.getSellerId() != null) {
-            sql.append(" AND seller_id = ?");
+            sql.append(" AND i.seller_id = ?");
             params.add(c.getSellerId());
         }
         if (c.getKeyword() != null && !c.getKeyword().isBlank()) {
-            sql.append(" AND (name LIKE ? OR description LIKE ? OR tags LIKE ?)");
+            sql.append(" AND (i.name LIKE ? OR i.description LIKE ? OR i.tags LIKE ?)");
             String like = "%" + c.getKeyword().trim() + "%";
             params.add(like);
             params.add(like);
             params.add(like);
         }
         if (c.getMinPrice() != null) {
-            sql.append(" AND price >= ?");
+            sql.append(" AND i.price >= ?");
             params.add(c.getMinPrice());
         }
         if (c.getMaxPrice() != null) {
-            sql.append(" AND price <= ?");
+            sql.append(" AND i.price <= ?");
             params.add(c.getMaxPrice());
         }
         if (c.getStatus() != null) {
-            sql.append(" AND status = ?");
+            sql.append(" AND i.status = ?");
             params.add(c.getStatus().name());
         }
-        sql.append(" ORDER BY created_at DESC");
+        sql.append(" ORDER BY i.created_at DESC");
 
         return queryList(sql.toString(), ps -> {
             for (int i = 0; i < params.size(); i++) {
                 ps.setObject(i + 1, params.get(i));
             }
-        }, this::mapRow);
+        }, ItemDao::mapRow);
     }
 
     /** 插入物品，返回自增主键。 */
@@ -131,7 +135,7 @@ public class ItemDao extends DaoSupport {
                 rs -> 1).isPresent();
     }
 
-    private Item mapRow(ResultSet rs) throws SQLException {
+    static Item mapRow(ResultSet rs) throws SQLException {
         return new Item(
                 rs.getInt("id"),
                 rs.getInt("seller_id"),
@@ -142,7 +146,8 @@ public class ItemDao extends DaoSupport {
                 ItemStatus.valueOf(rs.getString("status")),
                 splitTags(rs.getString("tags")),
                 parseDateTime(rs.getString("created_at")),
-                parseDateTime(rs.getString("updated_at")));
+                parseDateTime(rs.getString("updated_at")),
+                rs.getInt("has_image") == 1);
     }
 
     private static String joinTags(List<String> tags) {

@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>循环校园 · Resource Loop</title>
+  <link rel="stylesheet" href="/ui/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main id="app" class="app-shell">
+    <section id="authView" class="auth-view">
+      <div class="brand-panel">
+        <div class="brand-mark">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42C13.5 42 5 33.5 5 23S13.5 4 24 4c7.2 0 13.5 3.9 16.8 9.7" /><path d="M40 7v8h-8"/><path d="M24 34c6.1 0 11-4.9 11-11S30.1 12 24 12c-4.4 0-8.2 2.6-10 6.4"/><path d="M14 25l-6 3 3 6"/></svg>
+        </div>
+        <p class="eyebrow">CAMPUS CIRCULATION</p>
+        <h1>让闲置物品<br><span>找到下一段旅程</span></h1>
+        <p class="brand-copy">让校园资源在同伴之间持续流动，为地球少一些消耗。</p>
+        <div class="impact-card">
+          <div><strong>资源循环</strong><span>物尽其用 · 减少浪费</span></div>
+          <div class="impact-dot"></div>
+        </div>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-box">
+          <div class="auth-heading">
+            <p class="eyebrow">WELCOME BACK</p>
+            <h2 id="authTitle">欢迎回来</h2>
+          </div>
+          <div class="auth-tabs">
+            <button class="auth-tab active" data-auth="login">登录</button>
+            <button class="auth-tab" data-auth="register">注册</button>
+          </div>
+
+          <form id="loginForm" class="auth-form">
+            <label>用户名<div class="field"><input name="username" autocomplete="username" placeholder="请输入用户名" required></div></label>
+            <label>密码<div class="field"><input name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required></div></label>
+            <p class="form-error" id="loginError"></p>
+            <button class="primary-button" type="submit">进入校园循环 <span>→</span></button>
+          </form>
+
+          <form id="registerForm" class="auth-form hidden">
+            <div class="form-grid">
+              <label>用户名<div class="field"><input name="username" placeholder="设置用户名" required></div></label>
+              <label>昵称<div class="field"><input name="nickname" placeholder="你的昵称"></div></label>
+            </div>
+            <label>邮箱<div class="field"><input name="email" type="email" placeholder="选填"></div></label>
+            <div class="form-grid">
+              <label>密码<div class="field"><input name="password" type="password" placeholder="至少 6 位" required></div></label>
+              <label>确认密码<div class="field"><input name="confirm" type="password" placeholder="再次输入" required></div></label>
+            </div>
+            <p class="form-error" id="registerError"></p>
+            <button class="primary-button" type="submit">创建学生账号 <span>→</span></button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="workspaceView" class="workspace hidden">
+      <aside class="sidebar">
+        <div class="side-brand">
+          <div class="mini-mark">↻</div>
+          <div><strong>循环校园</strong><span>Resource Loop</span></div>
+        </div>
+        <nav>
+          <button class="nav-item active" data-view="browse"><span class="nav-icon">⌂</span>资源广场</button>
+          <button class="nav-item" data-view="favorites"><span class="nav-icon">★</span>我的收藏</button>
+          <button class="nav-item" data-view="flows"><span class="nav-icon">⇄</span>我的交易</button>
+          <button class="nav-item" data-view="mine"><span class="nav-icon">◇</span>我的发布</button>
+          <button class="nav-item" data-view="profile"><span class="nav-icon">☺</span>个人中心</button>
+          <button class="nav-item" data-view="stats"><span class="nav-icon">∑</span>数据统计</button>
+          <button class="nav-item hidden" id="adminNav" data-view="admin"><span class="nav-icon">⚙</span>管理员后台</button>
+        </nav>
+        <div class="side-credit">
+          <span>信用分</span>
+          <strong id="sideCredit">100</strong>
+          <div class="side-credit-bar"><i id="sideCreditBar"></i></div>
+        </div>
+        <div class="side-profile">
+          <div class="avatar" id="avatarInitial">U</div>
+          <div class="profile-copy"><strong id="profileName">用户</strong><span id="profileRole">学生</span></div>
+          <button id="logoutButton" class="icon-button" title="退出登录">↗</button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="pageEyebrow">DISCOVER & SHARE</p>
+            <h2 id="pageTitle">资源广场</h2>
+          </div>
+          <button id="publishButton" class="publish-button"><span>＋</span> 发布物品</button>
+        </header>
+
+        <section class="filter-bar">
+          <label class="search-field"><span>⌕</span><input id="keyword" placeholder="搜索物品名称、标签或描述"></label>
+          <select id="categoryFilter"><option value="">全部分类</option></select>
+          <select id="statusFilter">
+            <option value="AVAILABLE">在售中</option>
+            <option value="">全部状态</option>
+            <option value="RESERVED">已预订</option>
+            <option value="SOLD">已售出</option>
+            <option value="REMOVED">已下架</option>
+          </select>
+          <input id="minPrice" class="price-input" type="number" min="0" placeholder="最低价">
+          <span class="price-divider">—</span>
+          <input id="maxPrice" class="price-input" type="number" min="0" placeholder="最高价">
+          <button id="searchButton" class="search-button">筛选</button>
+        </section>
+
+        <section class="results-meta" id="resultsMeta">
+          <p><strong id="resultCount">0</strong> <span id="resultLabel">件可循环物品</span></p>
+          <button id="clearButton" class="clear-button">清空筛选</button>
+        </section>
+
+        <section id="itemsGrid" class="items-grid"></section>
+
+        <section id="statsPanel" class="stats-panel hidden">
+          <div id="statCards" class="stat-cards"></div>
+          <div class="panel">
+            <div class="panel-head">
+              <h3 id="statsPanelTitle">分类流转统计</h3>
+              <a id="exportStats" class="export-button" href="/api/stats/export">导出 CSV</a>
+            </div>
+            <p id="statsScopeHint" class="panel-hint stats-scope-hint"></p>
+            <div id="statChart" class="bar-chart"></div>
+            <div class="chart-legend">
+              <span><i class="legend-item"></i><span id="legendItem">物品数</span></span>
+              <span><i class="legend-done"></i><span id="legendDone">成交流转数</span></span>
+            </div>
+            <div id="statTable"></div>
+            <p class="panel-hint">低碳减排为估算值，按成交流转物品所属分类的减排系数累计（kg CO₂e）。</p>
+          </div>
+        </section>
+
+        <section id="profilePanel" class="profile-panel hidden">
+          <div class="credit-hero">
+            <div class="credit-score">
+              <span>信用分</span>
+              <strong id="creditScore">100</strong>
+              <small>/ 100</small>
+            </div>
+            <div class="credit-body">
+              <div class="credit-head">
+                <h3 id="creditName">信用良好</h3>
+                <span id="creditLevel" class="credit-level">良好</span>
+              </div>
+              <div class="credit-track"><i id="creditBar"></i></div>
+              <p id="creditHint" class="credit-hint"></p>
+              <ul class="credit-rules">
+                <li>完成一笔交易：买卖双方各 <b>+3</b>（上限 100）</li>
+                <li>收到 5 星好评 <b>+4</b>、4 星 <b>+2</b>、3 星不变、2 星 <b>−1</b>、1 星 <b>−2</b></li>
+                <li>取消已预订交易（爽约）：<b>−2</b></li>
+                <li>物品因违规被管理员下架：卖家 <b>−5</b></li>
+                <li>低于 <b>80</b> 分仅限制预订 / 购买，浏览、收藏与发布物品不受影响</li>
+              </ul>
+            </div>
+          </div>
+
+          <div id="profileStats" class="stat-cards"></div>
+
+          <div class="profile-grid">
+            <div class="panel">
+              <div class="panel-head"><h3>账号资料</h3></div>
+              <form id="profileForm" class="profile-form">
+                <label>用户名<div class="field"><input name="username" readonly></div></label>
+                <label>昵称<div class="field"><input name="nickname" maxlength="20" placeholder="设置昵称"></div></label>
+                <label>邮箱<div class="field"><input name="email" type="email" placeholder="选填"></div></label>
+                <p class="form-error" id="profileError"></p>
+                <button class="primary-button" type="submit">保存资料 <span>→</span></button>
+              </form>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>修改密码</h3></div>
+              <form id="passwordForm" class="profile-form">
+                <label>当前密码<div class="field"><input name="oldPassword" type="password" required></div></label>
+                <label>新密码<div class="field"><input name="newPassword" type="password" placeholder="6-32 位，含字母与数字" required></div></label>
+                <p class="form-error" id="passwordError"></p>
+                <button class="primary-button" type="submit">更新密码 <span>→</span></button>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>收到的评价</h3>
+              <span id="reviewSummary" class="panel-hint"></span>
+            </div>
+            <div id="profileReviews" class="profile-reviews"></div>
+          </div>
+        </section>
+
+        <section id="adminPanel" class="admin-panel hidden">
+          <div class="panel">
+            <div class="panel-head"><h3>用户管理</h3><span id="adminUserCount" class="panel-hint"></span></div>
+            <div id="adminUsers" class="admin-table"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>物品管理</h3><span class="panel-hint">管理员可下架违规物品，历史记录保留</span></div>
+            <div id="adminItems" class="admin-table"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>类别管理</h3></div>
+            <form id="categoryForm" class="inline-form">
+              <input name="name" maxlength="30" placeholder="新分类名称" required>
+              <input name="description" placeholder="分类描述（选填）">
+              <button class="primary-button" type="submit">新增分类</button>
+            </form>
+            <p class="form-error" id="categoryError"></p>
+            <div id="adminCategories" class="admin-table"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="itemDialog" class="item-dialog">
+    <form id="itemForm">
+      <div class="dialog-header">
+        <div><p class="eyebrow">LIST YOUR ITEM</p><h3 id="dialogTitle">发布闲置物品</h3></div>
+        <button type="button" id="closeDialog" class="dialog-close">×</button>
+      </div>
+      <input type="hidden" name="id">
+      <label>物品名称<div class="field"><input name="name" maxlength="50" placeholder="例如：九成新计算器" required></div></label>
+      <div class="form-grid">
+        <label>分类<select name="categoryId" id="itemCategory" required></select></label>
+        <label>价格（元）<div class="field"><input name="price" type="number" min="0" step="0.01" value="0" required></div></label>
+      </div>
+      <label>标签<div class="field"><input name="tags" placeholder="以逗号分隔，例如：学习, 文具"></div></label>
+      <label>物品图片<span class="field-hint">可选，支持 JPG / PNG / GIF / WebP，最大 5 MB</span>
+        <div class="image-upload">
+          <input id="imageFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
+          <div id="imagePreviewWrap" class="image-preview hidden">
+            <img id="imagePreview" alt="物品图片预览">
+            <button type="button" id="removeImage" class="image-remove">移除图片</button>
+          </div>
+        </div>
+      </label>
+      <label>物品描述<textarea name="description" maxlength="500" rows="4" placeholder="介绍物品状态、使用情况或交换意向"></textarea></label>
+      <p class="form-error" id="itemError"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancelDialog" class="secondary-button">取消</button>
+        <button type="submit" class="primary-button">保存物品 <span>→</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reviewDialog" class="item-dialog review-dialog">
+    <form id="reviewForm">
+      <div class="dialog-header">
+        <div><p class="eyebrow">RATE & REVIEW</p><h3>评价交易伙伴</h3></div>
+        <button type="button" id="closeReview" class="dialog-close">×</button>
+      </div>
+      <p class="review-target">为 <strong id="reviewTarget">对方</strong> 的交易体验打分</p>
+      <label>评分
+        <select name="rating" required>
+          <option value="5">★★★★★ 非常满意</option>
+          <option value="4">★★★★ 满意</option>
+          <option value="3">★★★ 一般</option>
+          <option value="2">★★ 不太满意</option>
+          <option value="1">★ 很不满意</option>
+        </select>
+      </label>
+      <label>评语<span class="field-hint">选填，最多 500 字</span>
+        <textarea name="comment" maxlength="500" rows="4" placeholder="描述这次交易体验"></textarea>
+      </label>
+      <p class="form-error" id="reviewError"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancelReview" class="secondary-button">取消</button>
+        <button type="submit" class="primary-button">提交评价 <span>→</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="refundDialog" class="item-dialog review-dialog">
+    <form id="refundForm">
+      <div class="dialog-header">
+        <div><p class="eyebrow">7-DAY RETURN</p><h3>申请退货退款</h3></div>
+        <button type="button" id="closeRefund" class="dialog-close">×</button>
+      </div>
+      <p class="review-target">物品：<strong id="refundItem">物品</strong></p>
+      <p class="refund-policy">购买完成后 7 天内可无理由退货退款，退货不影响信用分；物品将重新上架，该笔交易不可再评价。</p>
+      <label>退货原因<span class="field-hint">选填，最多 500 字</span>
+        <textarea name="reason" maxlength="500" rows="3" placeholder="例如：与描述不符 / 不需要了"></textarea>
+      </label>
+      <p class="form-error" id="refundError"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancelRefund" class="secondary-button">再想想</button>
+        <button type="submit" class="primary-button">确认退货退款 <span>→</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

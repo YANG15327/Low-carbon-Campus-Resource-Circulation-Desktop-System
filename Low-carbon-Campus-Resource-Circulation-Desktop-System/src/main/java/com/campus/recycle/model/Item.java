@@ -21,10 +21,19 @@ public final class Item {
     private final List<String> tags;
     private final LocalDateTime createdAt;
     private final LocalDateTime updatedAt;
+    private final boolean hasImage;
 
     public Item(Integer id, Integer sellerId, Integer categoryId, String name,
                 String description, double price, ItemStatus status,
                 List<String> tags, LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this(id, sellerId, categoryId, name, description, price, status, tags,
+                createdAt, updatedAt, false);
+    }
+
+    public Item(Integer id, Integer sellerId, Integer categoryId, String name,
+                String description, double price, ItemStatus status,
+                List<String> tags, LocalDateTime createdAt, LocalDateTime updatedAt,
+                boolean hasImage) {
         this.id = id;
         this.sellerId = Objects.requireNonNull(sellerId, "卖家ID不能为空");
         this.categoryId = Objects.requireNonNull(categoryId, "分类ID不能为空");
@@ -41,6 +50,7 @@ public final class Item {
         this.tags = tags == null ? List.of() : List.copyOf(tags);
         this.createdAt = createdAt == null ? LocalDateTime.now() : createdAt;
         this.updatedAt = updatedAt == null ? LocalDateTime.now() : updatedAt;
+        this.hasImage = hasImage;
     }
 
     public Integer getId() {
@@ -82,6 +92,11 @@ public final class Item {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    /** 是否已上传物品图片。 */
+    public boolean hasImage() {
+        return hasImage;
     }
 
     @Override
