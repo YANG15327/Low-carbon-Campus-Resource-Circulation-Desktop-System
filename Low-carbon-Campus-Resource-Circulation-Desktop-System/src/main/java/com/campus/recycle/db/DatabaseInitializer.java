@@ -42,7 +42,7 @@ public final class DatabaseInitializer {
                 password_hash TEXT    NOT NULL,
                 salt          TEXT    NOT NULL,
                 role          TEXT    NOT NULL DEFAULT 'STUDENT' CHECK (role IN ('STUDENT', 'ADMIN')),
-                credit_score  INTEGER NOT NULL DEFAULT 100,
+                credit_score  INTEGER NOT NULL DEFAULT 100 CHECK (credit_score BETWEEN 0 AND 100),
                 nickname      TEXT,
                 email         TEXT,
                 created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
@@ -66,6 +66,13 @@ public final class DatabaseInitializer {
                 FOREIGN KEY (seller_id)   REFERENCES user(id),
                 FOREIGN KEY (category_id) REFERENCES category(id)
             );
+            CREATE TABLE IF NOT EXISTS item_image (
+                item_id      INTEGER PRIMARY KEY,
+                content_type TEXT    NOT NULL,
+                data         BLOB    NOT NULL,
+                updated_at   TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+                FOREIGN KEY (item_id) REFERENCES item(id) ON DELETE CASCADE
+            );
             CREATE TABLE IF NOT EXISTS favorite (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id    INTEGER NOT NULL,
@@ -86,6 +93,15 @@ public final class DatabaseInitializer {
                 FOREIGN KEY (item_id)  REFERENCES item(id),
                 FOREIGN KEY (buyer_id) REFERENCES user(id),
                 FOREIGN KEY (seller_id) REFERENCES user(id)
+            );
+            CREATE TABLE IF NOT EXISTS refund (
+                id             INTEGER PRIMARY KEY AUTOINCREMENT,
+                flow_record_id INTEGER NOT NULL UNIQUE,
+                buyer_id       INTEGER NOT NULL,
+                reason         TEXT,
+                created_at     TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+                FOREIGN KEY (flow_record_id) REFERENCES flow_record(id),
+                FOREIGN KEY (buyer_id)       REFERENCES user(id)
             );
             CREATE TABLE IF NOT EXISTS review (
                 id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,16 +135,20 @@ public final class DatabaseInitializer {
                     st.execute(statement);
                 }
             }
+            // 旧版本允许信用分超过 100，启动时统一收敛到 0-100 区间
+            st.executeUpdate("UPDATE user SET credit_score = 100 WHERE credit_score > 100");
+            st.executeUpdate("UPDATE user SET credit_score = 0 WHERE credit_score < 0");
             log.info("数据库表结构初始化完成");
         } catch (SQLException e) {
             throw new DataAccessException("初始化数据库结构失败", e);
         }
     }
 
-    /** 写入初始种子数据（默认分类 + 默认管理员），幂等。 */
+    /** 写入初始种子数据（默认分类 + 默认管理员 + 演示物品），幂等。 */
     public static void seed() {
         seedCategories();
         seedAdmin();
+        DemoDataSeeder.seed();
     }
 
     private static void seedCategories() {

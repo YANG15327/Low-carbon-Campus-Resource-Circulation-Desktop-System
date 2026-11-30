@@ -29,8 +29,8 @@ public final class User {
         this.passwordHash = requireNotBlank(passwordHash, "密码哈希");
         this.salt = requireNotBlank(salt, "盐");
         this.role = role == null ? UserRole.STUDENT : role;
-        if (creditScore < 0) {
-            throw new IllegalArgumentException("信用分数不能为负");
+        if (creditScore < 0 || creditScore > 100) {
+            throw new IllegalArgumentException("信用分数必须在 0-100 之间");
         }
         this.creditScore = creditScore;
         this.nickname = nickname;

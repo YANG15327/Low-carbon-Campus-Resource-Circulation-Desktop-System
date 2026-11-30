@@ -9,6 +9,7 @@ import com.campus.recycle.exception.PermissionDeniedException;
 import com.campus.recycle.exception.ValidationException;
 import com.campus.recycle.model.Category;
 import com.campus.recycle.model.Item;
+import com.campus.recycle.model.ItemImage;
 import com.campus.recycle.model.ItemSearchCriteria;
 import com.campus.recycle.model.ItemStatus;
 import com.campus.recycle.model.UserRole;
@@ -16,10 +17,14 @@ import com.campus.recycle.model.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ItemServiceTest extends TestDatabaseSupport {
 
@@ -94,5 +99,44 @@ class ItemServiceTest extends TestDatabaseSupport {
         List<Item> result = itemService.search(ItemSearchCriteria.builder().keyword("数学").build());
         assertEquals(1, result.size());
         assertEquals("高等数学", result.get(0).getName());
+    }
+
+    @Test
+    void publishWithImageStoresDetectedImage() {
+        byte[] png = pngBytes();
+        Item item = itemService.publish(sellerId, categoryId, "带图物品", "", 10.0, List.of(), png);
+
+        assertTrue(item.hasImage());
+        ItemImage image = itemService.findImage(item.getId()).orElseThrow();
+        assertEquals("image/png", image.getContentType());
+        assertEquals(png.length, image.getData().length);
+    }
+
+    @Test
+    void updateReplacesAndRemovesImage() {
+        Item item = itemService.publish(sellerId, categoryId, "带图物品", "", 10.0, List.of(), pngBytes());
+        byte[] gif = "GIF89a".getBytes(StandardCharsets.US_ASCII);
+
+        Item updated = itemService.update(item.getId(), sellerId, categoryId,
+                "带图物品", "", 10.0, List.of(), gif, false);
+        assertTrue(updated.hasImage());
+        assertEquals("image/gif", itemService.findImage(item.getId()).orElseThrow().getContentType());
+
+        Item removed = itemService.update(item.getId(), sellerId, categoryId,
+                "带图物品", "", 10.0, List.of(), null, true);
+        assertFalse(removed.hasImage());
+        assertTrue(itemService.findImage(item.getId()).isEmpty());
+    }
+
+    @Test
+    void publishRejectsInvalidImage() {
+        assertThrows(ValidationException.class, () -> itemService.publish(
+                sellerId, categoryId, "坏图片", "", 10.0, List.of(),
+                "not-an-image".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static byte[] pngBytes() {
+        return Base64.getDecoder().decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=");
     }
 }
