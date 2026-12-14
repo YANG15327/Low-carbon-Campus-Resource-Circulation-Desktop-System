@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DaoSupport.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">DaoSupport.java</span></div><h1>DaoSupport.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.exception.DataAccessException;
+import com.campus.recycle.util.DBManager;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Types;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * DAO 基类：封装 JDBC 样板代码（连接获取、参数绑定、结果映射、异常转换）。
+ *
+ * &lt;p&gt;各具体 DAO 只需提供 SQL 与行映射逻辑，避免重复的 try-catch 与资源关闭
+ * 代码（消除「重复代码」坏味道）。&lt;/p&gt;
+ */
+<span class="fc" id="L25">public abstract class DaoSupport {</span>
+
+    @FunctionalInterface
+    public interface ParamSetter {
+        void set(PreparedStatement ps) throws SQLException;
+    }
+
+    @FunctionalInterface
+    public interface RowMapper&lt;T&gt; {
+        T map(ResultSet rs) throws SQLException;
+    }
+
+    protected Connection getConnection() {
+<span class="fc" id="L38">        return DBManager.getInstance().getConnection();</span>
+    }
+
+    protected &lt;T&gt; List&lt;T&gt; queryList(String sql, ParamSetter setter, RowMapper&lt;T&gt; mapper) {
+<span class="fc" id="L42">        List&lt;T&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L43">        try (PreparedStatement ps = getConnection().prepareStatement(sql)) {</span>
+<span class="fc" id="L44">            setter.set(ps);</span>
+<span class="fc" id="L45">            try (ResultSet rs = ps.executeQuery()) {</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">                while (rs.next()) {</span>
+<span class="fc" id="L47">                    result.add(mapper.map(rs));</span>
+                }
+            }
+<span class="nc" id="L50">        } catch (SQLException e) {</span>
+<span class="nc" id="L51">            throw new DataAccessException(&quot;数据库查询失败: &quot; + sql, e);</span>
+<span class="fc" id="L52">        }</span>
+<span class="fc" id="L53">        return result;</span>
+    }
+
+    protected &lt;T&gt; Optional&lt;T&gt; queryOptional(String sql, ParamSetter setter, RowMapper&lt;T&gt; mapper) {
+<span class="fc" id="L57">        List&lt;T&gt; list = queryList(sql, setter, mapper);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        return list.isEmpty() ? Optional.empty() : Optional.ofNullable(list.get(0));</span>
+    }
+
+    /** 执行插入并返回自增主键，若驱动不支持返回 -1。 */
+    protected int insert(String sql, ParamSetter setter) {
+<span class="fc" id="L63">        try (PreparedStatement ps = getConnection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {</span>
+<span class="fc" id="L64">            setter.set(ps);</span>
+<span class="fc" id="L65">            int affected = ps.executeUpdate();</span>
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">            if (affected == 0) {</span>
+<span class="nc" id="L67">                throw new DataAccessException(&quot;插入失败，未影响任何行&quot;, null);</span>
+            }
+<span class="fc" id="L69">            try (ResultSet keys = ps.getGeneratedKeys()) {</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                if (keys.next()) {</span>
+<span class="fc" id="L71">                    return keys.getInt(1);</span>
+                }
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">            }</span>
+<span class="nc" id="L74">            return -1;</span>
+<span class="pc bpc" id="L75" title="1 of 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L76">            throw new DataAccessException(&quot;数据库插入失败: &quot; + sql, e);</span>
+        }
+    }
+
+    /** 执行更新/删除，返回受影响行数。 */
+    protected int update(String sql, ParamSetter setter) {
+<span class="fc" id="L82">        try (PreparedStatement ps = getConnection().prepareStatement(sql)) {</span>
+<span class="fc" id="L83">            setter.set(ps);</span>
+<span class="fc" id="L84">            return ps.executeUpdate();</span>
+<span class="nc" id="L85">        } catch (SQLException e) {</span>
+<span class="nc" id="L86">            throw new DataAccessException(&quot;数据库更新失败: &quot; + sql, e);</span>
+        }
+    }
+
+    protected static void setNullableString(PreparedStatement ps, int index, String value) throws SQLException {
+<span class="fc bfc" id="L91" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L92">            ps.setNull(index, Types.VARCHAR);</span>
+        } else {
+<span class="fc" id="L94">            ps.setString(index, value);</span>
+        }
+<span class="fc" id="L96">    }</span>
+
+    /** 生成 &quot;?,?,?&quot; 形式的 IN 子句占位符。 */
+    protected static String placeholders(int count) {
+<span class="fc" id="L100">        return String.join(&quot;,&quot;, Collections.nCopies(count, &quot;?&quot;));</span>
+    }
+
+    /** 从起始下标开始依次绑定整型集合，用于 IN 查询。 */
+    protected static void setInts(PreparedStatement ps, Collection&lt;Integer&gt; values, int startIndex)
+            throws SQLException {
+<span class="fc" id="L106">        int index = startIndex;</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (Integer value : values) {</span>
+<span class="fc" id="L108">            ps.setInt(index++, value);</span>
+<span class="fc" id="L109">        }</span>
+<span class="fc" id="L110">    }</span>
+
+    /** 将 SQLite 的 &quot;yyyy-MM-dd HH:mm:ss&quot; 文本解析为 {@link LocalDateTime}。 */
+    protected static LocalDateTime parseDateTime(String value) {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        if (value == null) {</span>
+<span class="fc" id="L115">            return null;</span>
+        }
+<span class="fc" id="L117">        return LocalDateTime.parse(value.replace(' ', 'T'));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

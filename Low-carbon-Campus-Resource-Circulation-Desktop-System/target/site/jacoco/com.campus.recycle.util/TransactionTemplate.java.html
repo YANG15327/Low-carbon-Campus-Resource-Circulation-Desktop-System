@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TransactionTemplate.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.util</a> &gt; <span class="el_source">TransactionTemplate.java</span></div><h1>TransactionTemplate.java</h1><pre class="source lang-java linenums">package com.campus.recycle.util;
+
+import com.campus.recycle.exception.DataAccessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.function.Supplier;
+
+/**
+ * 事务模板（Template Method 模式）。
+ *
+ * &lt;p&gt;把「获取连接 → 关闭自动提交 → 执行 → 提交 / 回滚 → 恢复自动提交」的固定流程
+ * 收敛到一处，业务方法只提供需要原子执行的工作内容。支持嵌套调用：内层直接加入
+ * 外层事务，由最外层统一提交，避免子操作提前提交导致的不一致。&lt;/p&gt;
+ */
+public final class TransactionTemplate {
+
+<span class="fc" id="L20">    private static final Logger log = LoggerFactory.getLogger(TransactionTemplate.class);</span>
+<span class="fc" id="L21">    private static final ThreadLocal&lt;Integer&gt; DEPTH = ThreadLocal.withInitial(() -&gt; 0);</span>
+
+    private TransactionTemplate() {
+        // 工具类，禁止实例化
+    }
+
+    /** 在事务中执行有返回值的工作。 */
+    public static &lt;T&gt; T execute(Supplier&lt;T&gt; work) {
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (DEPTH.get() &gt; 0) {</span>
+<span class="fc" id="L30">            return work.get();</span>
+        }
+<span class="fc" id="L32">        Connection connection = DBManager.getInstance().getConnection();</span>
+        boolean autoCommit;
+        try {
+<span class="fc" id="L35">            autoCommit = connection.getAutoCommit();</span>
+<span class="nc" id="L36">        } catch (SQLException e) {</span>
+<span class="nc" id="L37">            throw new DataAccessException(&quot;读取事务状态失败&quot;, e);</span>
+<span class="fc" id="L38">        }</span>
+<span class="fc" id="L39">        DEPTH.set(1);</span>
+        try {
+<span class="fc" id="L41">            connection.setAutoCommit(false);</span>
+<span class="fc" id="L42">            T result = work.get();</span>
+<span class="fc" id="L43">            connection.commit();</span>
+<span class="fc" id="L44">            return result;</span>
+<span class="nc" id="L45">        } catch (SQLException e) {</span>
+<span class="nc" id="L46">            rollback(connection);</span>
+<span class="nc" id="L47">            throw new DataAccessException(&quot;事务提交失败&quot;, e);</span>
+<span class="fc" id="L48">        } catch (RuntimeException | Error e) {</span>
+<span class="fc" id="L49">            rollback(connection);</span>
+<span class="fc" id="L50">            throw e;</span>
+        } finally {
+<span class="fc" id="L52">            DEPTH.set(0);</span>
+<span class="fc" id="L53">            restoreAutoCommit(connection, autoCommit);</span>
+        }
+    }
+
+    /** 在事务中执行无返回值的工作。 */
+    public static void execute(Runnable work) {
+<span class="fc" id="L59">        execute(() -&gt; {</span>
+<span class="fc" id="L60">            work.run();</span>
+<span class="fc" id="L61">            return null;</span>
+        });
+<span class="fc" id="L63">    }</span>
+
+    private static void rollback(Connection connection) {
+        try {
+<span class="fc" id="L67">            connection.rollback();</span>
+<span class="nc" id="L68">        } catch (SQLException e) {</span>
+<span class="nc" id="L69">            log.warn(&quot;事务回滚失败&quot;, e);</span>
+<span class="fc" id="L70">        }</span>
+<span class="fc" id="L71">    }</span>
+
+    private static void restoreAutoCommit(Connection connection, boolean autoCommit) {
+        try {
+<span class="fc" id="L75">            connection.setAutoCommit(autoCommit);</span>
+<span class="nc" id="L76">        } catch (SQLException e) {</span>
+<span class="nc" id="L77">            log.warn(&quot;恢复自动提交失败&quot;, e);</span>
+<span class="fc" id="L78">        }</span>
+<span class="fc" id="L79">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

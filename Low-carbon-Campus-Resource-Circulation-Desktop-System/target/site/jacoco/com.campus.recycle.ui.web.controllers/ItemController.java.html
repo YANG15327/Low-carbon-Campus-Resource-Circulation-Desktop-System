@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ItemController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web.controllers</a> &gt; <span class="el_source">ItemController.java</span></div><h1>ItemController.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web.controllers;
+
+import com.campus.recycle.model.Item;
+import com.campus.recycle.model.ItemImage;
+import com.campus.recycle.model.ItemSearchCriteria;
+import com.campus.recycle.model.ItemStatus;
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.AppServices;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiException;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.Json;
+import com.campus.recycle.ui.web.JsonViews;
+
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
+/** 闲置物品接口：检索、发布、编辑、下架与图片读取。 */
+public final class ItemController {
+
+    private final AppServices services;
+
+<span class="fc" id="L25">    public ItemController(ApiRouter router, AppServices services) {</span>
+<span class="fc" id="L26">        this.services = services;</span>
+<span class="fc" id="L27">        router.get(&quot;/api/items&quot;, this::list);</span>
+<span class="fc" id="L28">        router.post(&quot;/api/items&quot;, this::create);</span>
+<span class="fc" id="L29">        router.get(&quot;/api/items/mine&quot;, this::mine);</span>
+<span class="fc" id="L30">        router.get(&quot;/api/items/{id}/image&quot;, this::image);</span>
+<span class="fc" id="L31">        router.put(&quot;/api/items/{id}&quot;, this::update);</span>
+<span class="fc" id="L32">        router.post(&quot;/api/items/{id}/remove&quot;, this::remove);</span>
+<span class="fc" id="L33">    }</span>
+
+    private void list(ApiContext context) throws Exception {
+<span class="fc" id="L36">        JsonViews views = new JsonViews(services, context.currentUser());</span>
+<span class="fc" id="L37">        context.json(200, views.items(services.getItemService().search(criteria(context))));</span>
+<span class="fc" id="L38">    }</span>
+
+    private void mine(ApiContext context) throws Exception {
+<span class="fc" id="L41">        User user = context.requireUser();</span>
+<span class="fc" id="L42">        JsonViews views = new JsonViews(services, user);</span>
+<span class="fc" id="L43">        context.json(200, views.items(services.getItemService().search(</span>
+<span class="fc" id="L44">                ItemSearchCriteria.builder().sellerId(user.getId()).build())));</span>
+<span class="fc" id="L45">    }</span>
+
+    private void create(ApiContext context) throws Exception {
+<span class="fc" id="L48">        User user = context.requireUser();</span>
+<span class="fc" id="L49">        Map&lt;String, String&gt; form = context.form();</span>
+<span class="fc" id="L50">        Item item = services.getItemService().publish(</span>
+<span class="fc" id="L51">                user.getId(), intField(form, &quot;categoryId&quot;), form.get(&quot;name&quot;),</span>
+<span class="fc" id="L52">                form.getOrDefault(&quot;description&quot;, &quot;&quot;), doubleField(form, &quot;price&quot;),</span>
+<span class="fc" id="L53">                parseTags(form.getOrDefault(&quot;tags&quot;, &quot;&quot;)), readImage(form));</span>
+<span class="fc" id="L54">        context.json(200, new JsonViews(services, user).item(item));</span>
+<span class="fc" id="L55">    }</span>
+
+    private void update(ApiContext context) throws Exception {
+<span class="nc" id="L58">        User user = context.requireUser();</span>
+<span class="nc" id="L59">        Map&lt;String, String&gt; form = context.form();</span>
+<span class="nc" id="L60">        Item item = services.getItemService().update(</span>
+<span class="nc" id="L61">                context.pathInt(&quot;id&quot;), user.getId(), intField(form, &quot;categoryId&quot;),</span>
+<span class="nc" id="L62">                form.get(&quot;name&quot;), form.getOrDefault(&quot;description&quot;, &quot;&quot;),</span>
+<span class="nc" id="L63">                doubleField(form, &quot;price&quot;), parseTags(form.getOrDefault(&quot;tags&quot;, &quot;&quot;)),</span>
+<span class="nc" id="L64">                readImage(form),</span>
+<span class="nc" id="L65">                Boolean.parseBoolean(form.getOrDefault(&quot;removeImage&quot;, &quot;false&quot;)));</span>
+<span class="nc" id="L66">        context.json(200, new JsonViews(services, user).item(item));</span>
+<span class="nc" id="L67">    }</span>
+
+    private void remove(ApiContext context) throws Exception {
+<span class="nc" id="L70">        User user = context.requireUser();</span>
+<span class="nc" id="L71">        services.getItemService().remove(context.pathInt(&quot;id&quot;), user.getId());</span>
+<span class="nc" id="L72">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="nc" id="L73">    }</span>
+
+    private void image(ApiContext context) throws Exception {
+<span class="fc" id="L76">        ItemImage image = services.getItemService().findImage(context.pathInt(&quot;id&quot;)).orElse(null);</span>
+<span class="pc bpc" id="L77" title="1 of 2 branches missed.">        if (image == null) {</span>
+<span class="nc" id="L78">            context.error(404, &quot;图片不存在&quot;);</span>
+<span class="nc" id="L79">            return;</span>
+        }
+<span class="fc" id="L81">        context.setHeader(&quot;Cache-Control&quot;, &quot;no-store&quot;);</span>
+<span class="fc" id="L82">        context.bytes(200, image.getContentType(), image.getData());</span>
+<span class="fc" id="L83">    }</span>
+
+    private ItemSearchCriteria criteria(ApiContext context) {
+<span class="fc" id="L86">        ItemSearchCriteria.Builder builder = ItemSearchCriteria.builder()</span>
+<span class="fc" id="L87">                .keyword(context.query(&quot;keyword&quot;));</span>
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">        if (!context.query(&quot;categoryId&quot;).isBlank()) {</span>
+<span class="nc" id="L89">            builder.categoryId(Integer.valueOf(context.query(&quot;categoryId&quot;)));</span>
+        }
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (!context.query(&quot;status&quot;).isBlank()) {</span>
+<span class="fc" id="L92">            builder.status(ItemStatus.valueOf(context.query(&quot;status&quot;)));</span>
+        }
+<span class="fc" id="L94">        String minPrice = context.query(&quot;minPrice&quot;);</span>
+<span class="fc" id="L95">        String maxPrice = context.query(&quot;maxPrice&quot;);</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">        if (!minPrice.isBlank()) {</span>
+<span class="nc" id="L97">            builder.priceBetween(Double.valueOf(minPrice),</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">                    maxPrice.isBlank() ? null : Double.valueOf(maxPrice));</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">        } else if (!maxPrice.isBlank()) {</span>
+<span class="nc" id="L100">            builder.priceBetween(null, Double.valueOf(maxPrice));</span>
+        }
+<span class="fc" id="L102">        return builder.build();</span>
+    }
+
+    private static int intField(Map&lt;String, String&gt; form, String name) {
+        try {
+<span class="fc" id="L107">            return Integer.parseInt(form.get(name));</span>
+<span class="nc" id="L108">        } catch (NumberFormatException | NullPointerException e) {</span>
+<span class="nc" id="L109">            throw new ApiException(400, &quot;参数不正确: &quot; + name);</span>
+        }
+    }
+
+    private static double doubleField(Map&lt;String, String&gt; form, String name) {
+        try {
+<span class="fc" id="L115">            return Double.parseDouble(form.get(name));</span>
+<span class="nc" id="L116">        } catch (NumberFormatException | NullPointerException e) {</span>
+<span class="nc" id="L117">            throw new ApiException(400, &quot;参数不正确: &quot; + name);</span>
+        }
+    }
+
+    private static List&lt;String&gt; parseTags(String text) {
+<span class="fc" id="L122">        List&lt;String&gt; tags = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">        for (String tag : text.split(&quot;[,，]&quot;)) {</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">            if (!tag.trim().isBlank()) {</span>
+<span class="fc" id="L125">                tags.add(tag.trim());</span>
+            }
+        }
+<span class="fc" id="L128">        return tags;</span>
+    }
+
+    /** 解析前端 FileReader 生成的 data URL，返回原始图片字节。 */
+    private static byte[] readImage(Map&lt;String, String&gt; form) {
+<span class="fc" id="L133">        String raw = form.get(&quot;image&quot;);</span>
+<span class="pc bpc" id="L134" title="1 of 4 branches missed.">        if (raw == null || raw.isBlank()) {</span>
+<span class="fc" id="L135">            return null;</span>
+        }
+<span class="fc" id="L137">        int comma = raw.indexOf(',');</span>
+<span class="pc bpc" id="L138" title="2 of 4 branches missed.">        if (!raw.startsWith(&quot;data:&quot;) || comma &lt; 0</span>
+<span class="pc bpc" id="L139" title="1 of 2 branches missed.">                || !raw.substring(&quot;data:&quot;.length(), comma).endsWith(&quot;;base64&quot;)) {</span>
+<span class="nc" id="L140">            throw new ApiException(400, &quot;图片数据格式不正确&quot;);</span>
+        }
+        try {
+<span class="fc" id="L143">            return Base64.getDecoder().decode(raw.substring(comma + 1));</span>
+<span class="nc" id="L144">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L145">            throw new ApiException(400, &quot;图片数据格式不正确&quot;);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

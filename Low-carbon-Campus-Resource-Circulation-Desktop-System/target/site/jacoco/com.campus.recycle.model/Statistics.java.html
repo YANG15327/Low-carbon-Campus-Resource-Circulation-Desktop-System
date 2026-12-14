@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Statistics.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.model</a> &gt; <span class="el_source">Statistics.java</span></div><h1>Statistics.java</h1><pre class="source lang-java linenums">package com.campus.recycle.model;
+
+import java.util.List;
+
+/**
+ * 全平台统计汇总。
+ */
+public final class Statistics {
+
+    private final int totalItems;
+    private final int availableItems;
+    private final int reservedItems;
+    private final int soldItems;
+    private final int removedItems;
+    private final int totalUsers;
+    private final int totalFavorites;
+    private final int totalFlows;
+    private final int completedFlows;
+    private final int refundedFlows;
+    private final double carbonReductionKg;
+    private final List&lt;CategoryStat&gt; categories;
+
+    public Statistics(int totalItems, int availableItems, int reservedItems, int soldItems,
+                      int removedItems, int totalUsers, int totalFavorites, int totalFlows,
+                      int completedFlows, int refundedFlows, double carbonReductionKg,
+<span class="fc" id="L26">                      List&lt;CategoryStat&gt; categories) {</span>
+<span class="fc" id="L27">        this.totalItems = totalItems;</span>
+<span class="fc" id="L28">        this.availableItems = availableItems;</span>
+<span class="fc" id="L29">        this.reservedItems = reservedItems;</span>
+<span class="fc" id="L30">        this.soldItems = soldItems;</span>
+<span class="fc" id="L31">        this.removedItems = removedItems;</span>
+<span class="fc" id="L32">        this.totalUsers = totalUsers;</span>
+<span class="fc" id="L33">        this.totalFavorites = totalFavorites;</span>
+<span class="fc" id="L34">        this.totalFlows = totalFlows;</span>
+<span class="fc" id="L35">        this.completedFlows = completedFlows;</span>
+<span class="fc" id="L36">        this.refundedFlows = refundedFlows;</span>
+<span class="fc" id="L37">        this.carbonReductionKg = carbonReductionKg;</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        this.categories = categories == null ? List.of() : List.copyOf(categories);</span>
+<span class="fc" id="L39">    }</span>
+
+    public int getTotalItems() {
+<span class="fc" id="L42">        return totalItems;</span>
+    }
+
+    public int getAvailableItems() {
+<span class="fc" id="L46">        return availableItems;</span>
+    }
+
+    public int getReservedItems() {
+<span class="fc" id="L50">        return reservedItems;</span>
+    }
+
+    public int getSoldItems() {
+<span class="fc" id="L54">        return soldItems;</span>
+    }
+
+    public int getRemovedItems() {
+<span class="fc" id="L58">        return removedItems;</span>
+    }
+
+    public int getTotalUsers() {
+<span class="fc" id="L62">        return totalUsers;</span>
+    }
+
+    public int getTotalFavorites() {
+<span class="fc" id="L66">        return totalFavorites;</span>
+    }
+
+    public int getTotalFlows() {
+<span class="fc" id="L70">        return totalFlows;</span>
+    }
+
+    public int getCompletedFlows() {
+<span class="fc" id="L74">        return completedFlows;</span>
+    }
+
+    public int getRefundedFlows() {
+<span class="fc" id="L78">        return refundedFlows;</span>
+    }
+
+    public double getCarbonReductionKg() {
+<span class="fc" id="L82">        return carbonReductionKg;</span>
+    }
+
+    public List&lt;CategoryStat&gt; getCategories() {
+<span class="fc" id="L86">        return categories;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatisticsService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.service</a> &gt; <span class="el_source">StatisticsService.java</span></div><h1>StatisticsService.java</h1><pre class="source lang-java linenums">package com.campus.recycle.service;
+
+import com.campus.recycle.dao.StatisticsDao;
+import com.campus.recycle.dao.UserDao;
+import com.campus.recycle.exception.NotFoundException;
+import com.campus.recycle.model.CategoryStat;
+import com.campus.recycle.model.FlowStatus;
+import com.campus.recycle.model.ItemStatus;
+import com.campus.recycle.model.PersonalStatistics;
+import com.campus.recycle.model.Statistics;
+import com.campus.recycle.model.User;
+
+/**
+ * 数据统计业务逻辑。
+ *
+ * &lt;p&gt;平台级统计（全站物品、用户、流转）仅供管理员查看；普通学生只能查看与
+ * 自己相关的个人统计，避免暴露他人数据。&lt;/p&gt;
+ */
+public class StatisticsService {
+
+    private final StatisticsDao statisticsDao;
+    private final UserDao userDao;
+
+    public StatisticsService(StatisticsDao statisticsDao) {
+<span class="fc" id="L25">        this(statisticsDao, new UserDao());</span>
+<span class="fc" id="L26">    }</span>
+
+<span class="fc" id="L28">    public StatisticsService(StatisticsDao statisticsDao, UserDao userDao) {</span>
+<span class="fc" id="L29">        this.statisticsDao = statisticsDao;</span>
+<span class="fc" id="L30">        this.userDao = userDao;</span>
+<span class="fc" id="L31">    }</span>
+
+    /** 全平台统计（仅管理员使用）。 */
+    public Statistics summary() {
+<span class="fc" id="L35">        return new Statistics(</span>
+<span class="fc" id="L36">                statisticsDao.countItems(),</span>
+<span class="fc" id="L37">                statisticsDao.countItemsByStatus(ItemStatus.AVAILABLE),</span>
+<span class="fc" id="L38">                statisticsDao.countItemsByStatus(ItemStatus.RESERVED),</span>
+<span class="fc" id="L39">                statisticsDao.countItemsByStatus(ItemStatus.SOLD),</span>
+<span class="fc" id="L40">                statisticsDao.countItemsByStatus(ItemStatus.REMOVED),</span>
+<span class="fc" id="L41">                statisticsDao.countUsers(),</span>
+<span class="fc" id="L42">                statisticsDao.countFavorites(),</span>
+<span class="fc" id="L43">                statisticsDao.countFlows(),</span>
+<span class="fc" id="L44">                statisticsDao.countFlowsByStatus(FlowStatus.COMPLETED),</span>
+<span class="fc" id="L45">                statisticsDao.countRefunds(),</span>
+<span class="fc" id="L46">                statisticsDao.carbonReductionKg(),</span>
+<span class="fc" id="L47">                statisticsDao.categoryStats());</span>
+    }
+
+    /** 个人统计：只包含本人发布、成交、退货、收藏与减排数据。 */
+    public PersonalStatistics personal(int userId) {
+<span class="fc" id="L52">        User user = userDao.findById(userId)</span>
+<span class="pc" id="L53">                .orElseThrow(() -&gt; new NotFoundException(&quot;用户不存在: id=&quot; + userId));</span>
+<span class="fc" id="L54">        return new PersonalStatistics(</span>
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">                user.getNickname() == null || user.getNickname().isBlank()</span>
+<span class="fc" id="L56">                        ? user.getUsername() : user.getNickname(),</span>
+<span class="fc" id="L57">                statisticsDao.countItemsBySeller(userId, null),</span>
+<span class="fc" id="L58">                statisticsDao.countItemsBySeller(userId, ItemStatus.AVAILABLE),</span>
+<span class="fc" id="L59">                statisticsDao.countItemsBySeller(userId, ItemStatus.SOLD),</span>
+<span class="fc" id="L60">                statisticsDao.countItemsBySeller(userId, ItemStatus.REMOVED),</span>
+<span class="fc" id="L61">                statisticsDao.countCompletedFlows(userId, true),</span>
+<span class="fc" id="L62">                statisticsDao.countCompletedFlows(userId, false),</span>
+<span class="fc" id="L63">                statisticsDao.countRefundsByBuyer(userId),</span>
+<span class="fc" id="L64">                statisticsDao.countFavoritesByUser(userId),</span>
+<span class="fc" id="L65">                statisticsDao.carbonReductionBySeller(userId),</span>
+<span class="fc" id="L66">                statisticsDao.categoryStatsBySeller(userId));</span>
+    }
+
+    /** 生成分类流转统计 CSV（含 UTF-8 BOM，便于 Excel 正确识别中文）。 */
+    public String toCsv(Statistics statistics) {
+<span class="fc" id="L71">        StringBuilder csv = new StringBuilder(&quot;\uFEFF&quot;);</span>
+<span class="fc" id="L72">        csv.append(&quot;分类,物品总数,成交流转数\n&quot;);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        for (CategoryStat category : statistics.getCategories()) {</span>
+<span class="fc" id="L74">            csv.append(escapeCsv(category.getCategoryName())).append(',')</span>
+<span class="fc" id="L75">                    .append(category.getItemCount()).append(',')</span>
+<span class="fc" id="L76">                    .append(category.getCompletedFlows()).append('\n');</span>
+<span class="fc" id="L77">        }</span>
+<span class="fc" id="L78">        csv.append(&quot;合计,&quot;).append(statistics.getTotalItems()).append(',')</span>
+<span class="fc" id="L79">                .append(statistics.getCompletedFlows()).append('\n');</span>
+<span class="fc" id="L80">        return csv.toString();</span>
+    }
+
+    /** 生成个人统计 CSV：只包含本人发布物品与卖出数据。 */
+    public String toCsv(PersonalStatistics statistics) {
+<span class="fc" id="L85">        StringBuilder csv = new StringBuilder(&quot;\uFEFF&quot;);</span>
+<span class="fc" id="L86">        csv.append(statistics.getNickname()).append(&quot; 的个人统计\n&quot;);</span>
+<span class="fc" id="L87">        csv.append(&quot;指标,数值\n&quot;);</span>
+<span class="fc" id="L88">        csv.append(&quot;发布物品,&quot;).append(statistics.getPublishedItems()).append('\n');</span>
+<span class="fc" id="L89">        csv.append(&quot;在售物品,&quot;).append(statistics.getAvailableItems()).append('\n');</span>
+<span class="fc" id="L90">        csv.append(&quot;已售出,&quot;).append(statistics.getSoldItems()).append('\n');</span>
+<span class="fc" id="L91">        csv.append(&quot;已下架,&quot;).append(statistics.getRemovedItems()).append('\n');</span>
+<span class="fc" id="L92">        csv.append(&quot;作为买家成交,&quot;).append(statistics.getCompletedAsBuyer()).append('\n');</span>
+<span class="fc" id="L93">        csv.append(&quot;作为卖家成交,&quot;).append(statistics.getCompletedAsSeller()).append('\n');</span>
+<span class="fc" id="L94">        csv.append(&quot;退货退款,&quot;).append(statistics.getRefundedFlows()).append('\n');</span>
+<span class="fc" id="L95">        csv.append(&quot;收藏物品,&quot;).append(statistics.getFavoriteItems()).append('\n');</span>
+<span class="fc" id="L96">        csv.append(&quot;低碳减排估算(kg CO2e),&quot;).append(statistics.getCarbonReductionKg()).append('\n');</span>
+<span class="fc" id="L97">        csv.append('\n').append(&quot;分类,我发布的物品数,我卖出的次数\n&quot;);</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        for (CategoryStat category : statistics.getCategories()) {</span>
+<span class="fc" id="L99">            csv.append(escapeCsv(category.getCategoryName())).append(',')</span>
+<span class="fc" id="L100">                    .append(category.getItemCount()).append(',')</span>
+<span class="fc" id="L101">                    .append(category.getCompletedFlows()).append('\n');</span>
+<span class="fc" id="L102">        }</span>
+<span class="fc" id="L103">        return csv.toString();</span>
+    }
+
+    private static String escapeCsv(String value) {
+<span class="pc bpc" id="L107" title="1 of 2 branches missed.">        if (value == null) {</span>
+<span class="nc" id="L108">            return &quot;&quot;;</span>
+        }
+<span class="pc bpc" id="L110" title="3 of 6 branches missed.">        if (value.contains(&quot;,&quot;) || value.contains(&quot;\&quot;&quot;) || value.contains(&quot;\n&quot;)) {</span>
+<span class="nc" id="L111">            return '&quot;' + value.replace(&quot;\&quot;&quot;, &quot;\&quot;\&quot;&quot;) + '&quot;';</span>
+        }
+<span class="fc" id="L113">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

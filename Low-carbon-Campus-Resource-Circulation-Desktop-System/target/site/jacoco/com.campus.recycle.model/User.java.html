@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>User.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.model</a> &gt; <span class="el_source">User.java</span></div><h1>User.java</h1><pre class="source lang-java linenums">package com.campus.recycle.model;
+
+import java.time.LocalDateTime;
+import java.util.Objects;
+
+/**
+ * 用户实体（不可变 ADT）。
+ *
+ * &lt;p&gt;表示系统账号，含身份角色与信用分数。密码仅以「盐 + 哈希」形式存在，
+ * 构造器对非法输入进行防御性校验。&lt;/p&gt;
+ */
+public final class User {
+
+    private final Integer id;
+    private final String username;
+    private final String passwordHash;
+    private final String salt;
+    private final UserRole role;
+    private final int creditScore;
+    private final String nickname;
+    private final String email;
+    private final LocalDateTime createdAt;
+
+    public User(Integer id, String username, String passwordHash, String salt,
+                UserRole role, int creditScore, String nickname, String email,
+<span class="fc" id="L26">                LocalDateTime createdAt) {</span>
+<span class="fc" id="L27">        this.id = id;</span>
+<span class="fc" id="L28">        this.username = requireNotBlank(username, &quot;用户名&quot;);</span>
+<span class="fc" id="L29">        this.passwordHash = requireNotBlank(passwordHash, &quot;密码哈希&quot;);</span>
+<span class="fc" id="L30">        this.salt = requireNotBlank(salt, &quot;盐&quot;);</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">        this.role = role == null ? UserRole.STUDENT : role;</span>
+<span class="pc bpc" id="L32" title="2 of 4 branches missed.">        if (creditScore &lt; 0 || creditScore &gt; 100) {</span>
+<span class="nc" id="L33">            throw new IllegalArgumentException(&quot;信用分数必须在 0-100 之间&quot;);</span>
+        }
+<span class="fc" id="L35">        this.creditScore = creditScore;</span>
+<span class="fc" id="L36">        this.nickname = nickname;</span>
+<span class="fc" id="L37">        this.email = email;</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        this.createdAt = createdAt == null ? LocalDateTime.now() : createdAt;</span>
+<span class="fc" id="L39">    }</span>
+
+    private static String requireNotBlank(String value, String name) {
+<span class="pc bpc" id="L42" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L43">            throw new IllegalArgumentException(name + &quot;不能为空&quot;);</span>
+        }
+<span class="fc" id="L45">        return value;</span>
+    }
+
+    public Integer getId() {
+<span class="fc" id="L49">        return id;</span>
+    }
+
+    public String getUsername() {
+<span class="fc" id="L53">        return username;</span>
+    }
+
+    public String getPasswordHash() {
+<span class="fc" id="L57">        return passwordHash;</span>
+    }
+
+    public String getSalt() {
+<span class="fc" id="L61">        return salt;</span>
+    }
+
+    public UserRole getRole() {
+<span class="fc" id="L65">        return role;</span>
+    }
+
+    public int getCreditScore() {
+<span class="fc" id="L69">        return creditScore;</span>
+    }
+
+    public String getNickname() {
+<span class="fc" id="L73">        return nickname;</span>
+    }
+
+    public String getEmail() {
+<span class="fc" id="L77">        return email;</span>
+    }
+
+    public LocalDateTime getCreatedAt() {
+<span class="fc" id="L81">        return createdAt;</span>
+    }
+
+    public boolean isAdmin() {
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        return role == UserRole.ADMIN;</span>
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        if (this == o) {</span>
+<span class="nc" id="L91">            return true;</span>
+        }
+<span class="nc bnc" id="L93" title="All 2 branches missed.">        if (!(o instanceof User other)) {</span>
+<span class="nc" id="L94">            return false;</span>
+        }
+<span class="nc" id="L96">        return username.equals(other.username);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L101">        return Objects.hash(username);</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="nc" id="L106">        return &quot;User{id=&quot; + id + &quot;, username='&quot; + username + &quot;', role=&quot; + role</span>
+                + &quot;, creditScore=&quot; + creditScore + '}';
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProfileController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web.controllers</a> &gt; <span class="el_source">ProfileController.java</span></div><h1>ProfileController.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web.controllers;
+
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.AppServices;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.Json;
+import com.campus.recycle.ui.web.JsonViews;
+
+/** 个人中心接口：资料、密码与个人汇总。 */
+public final class ProfileController {
+
+    private final AppServices services;
+
+<span class="fc" id="L15">    public ProfileController(ApiRouter router, AppServices services) {</span>
+<span class="fc" id="L16">        this.services = services;</span>
+<span class="fc" id="L17">        router.get(&quot;/api/profile&quot;, this::read);</span>
+<span class="fc" id="L18">        router.post(&quot;/api/profile&quot;, this::update);</span>
+<span class="fc" id="L19">        router.post(&quot;/api/profile/password&quot;, this::password);</span>
+<span class="fc" id="L20">    }</span>
+
+    private void read(ApiContext context) throws Exception {
+<span class="fc" id="L23">        User user = context.requireUser();</span>
+<span class="fc" id="L24">        context.json(200, new JsonViews(services, user)</span>
+<span class="fc" id="L25">                .profile(services.getProfileService().summarize(user.getId())));</span>
+<span class="fc" id="L26">    }</span>
+
+    private void update(ApiContext context) throws Exception {
+<span class="fc" id="L29">        User user = context.requireUser();</span>
+<span class="fc" id="L30">        User updated = services.getUserService().updateProfile(user.getId(),</span>
+<span class="fc" id="L31">                context.form(&quot;nickname&quot;), context.form(&quot;email&quot;));</span>
+<span class="fc" id="L32">        context.json(200, new JsonViews(services, updated).user(updated));</span>
+<span class="fc" id="L33">    }</span>
+
+    private void password(ApiContext context) throws Exception {
+<span class="nc" id="L36">        User user = context.requireUser();</span>
+<span class="nc" id="L37">        services.getUserService().changePassword(user.getId(),</span>
+<span class="nc" id="L38">                context.form(&quot;oldPassword&quot;), context.form(&quot;newPassword&quot;));</span>
+<span class="nc" id="L39">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="nc" id="L40">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

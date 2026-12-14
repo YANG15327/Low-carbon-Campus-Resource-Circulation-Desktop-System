@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SessionStore.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web</a> &gt; <span class="el_source">SessionStore.java</span></div><h1>SessionStore.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web;
+
+import com.sun.net.httpserver.HttpExchange;
+
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 轻量会话管理（Cookie + 内存会话表）。
+ *
+ * &lt;p&gt;迭代 3 的服务器把当前登录用户保存在单个 {@code volatile} 字段中，同一浏览器
+ * 多标签页或换用户登录会互相覆盖。本类改为标准会话 Cookie：登录签发随机令牌，
+ * 每次请求根据 Cookie 解析用户，退出登录立即失效，并设置 8 小时滑动过期。&lt;/p&gt;
+ */
+<span class="fc" id="L19">public final class SessionStore {</span>
+
+    /** 会话 Cookie 名称。 */
+    public static final String COOKIE_NAME = &quot;CAMPUS_SID&quot;;
+
+<span class="fc" id="L24">    private static final Duration TTL = Duration.ofHours(8);</span>
+<span class="fc" id="L25">    private static final SecureRandom RANDOM = new SecureRandom();</span>
+
+<span class="fc" id="L27">    private final Map&lt;String, Session&gt; sessions = new ConcurrentHashMap&lt;&gt;();</span>
+
+    /** 创建会话并返回令牌。 */
+    public String create(int userId) {
+<span class="fc" id="L31">        byte[] bytes = new byte[32];</span>
+<span class="fc" id="L32">        RANDOM.nextBytes(bytes);</span>
+<span class="fc" id="L33">        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);</span>
+<span class="fc" id="L34">        sessions.put(token, new Session(userId, Instant.now().plus(TTL)));</span>
+<span class="fc" id="L35">        return token;</span>
+    }
+
+    /** 根据令牌解析用户 ID；令牌不存在或过期时返回 null。 */
+    public Integer userId(String token) {
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">        if (token == null || token.isBlank()) {</span>
+<span class="fc" id="L41">            return null;</span>
+        }
+<span class="fc" id="L43">        Session session = sessions.get(token);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (session == null) {</span>
+<span class="fc" id="L45">            return null;</span>
+        }
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        if (Instant.now().isAfter(session.expiresAt())) {</span>
+<span class="nc" id="L48">            sessions.remove(token);</span>
+<span class="nc" id="L49">            return null;</span>
+        }
+        // 滑动过期：每次访问续期，长时间停留不会被突然踢出
+<span class="fc" id="L52">        sessions.put(token, new Session(session.userId(), Instant.now().plus(TTL)));</span>
+<span class="fc" id="L53">        return session.userId();</span>
+    }
+
+    /** 使令牌失效。 */
+    public void invalidate(String token) {
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        if (token != null) {</span>
+<span class="fc" id="L59">            sessions.remove(token);</span>
+        }
+<span class="fc" id="L61">    }</span>
+
+    /** 构造登录成功时下发的 Cookie。 */
+    public static String sessionCookie(String token) {
+<span class="fc" id="L65">        return COOKIE_NAME + &quot;=&quot; + token + &quot;; Path=/; HttpOnly; SameSite=Lax; Max-Age=&quot;</span>
+<span class="fc" id="L66">                + TTL.toSeconds();</span>
+    }
+
+    /** 构造退出登录时清除 Cookie 的响应头。 */
+    public static String clearCookie() {
+<span class="fc" id="L71">        return COOKIE_NAME + &quot;=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0&quot;;</span>
+    }
+
+    /** 从请求头解析会话令牌。 */
+    public static String tokenFrom(HttpExchange exchange) {
+<span class="fc" id="L76">        String header = exchange.getRequestHeaders().getFirst(&quot;Cookie&quot;);</span>
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">        if (header == null || header.isBlank()) {</span>
+<span class="fc" id="L78">            return null;</span>
+        }
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        for (String part : header.split(&quot;;&quot;)) {</span>
+<span class="fc" id="L81">            String candidate = part.trim();</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (candidate.startsWith(COOKIE_NAME + &quot;=&quot;)) {</span>
+<span class="fc" id="L83">                String value = candidate.substring(COOKIE_NAME.length() + 1).trim();</span>
+                // 部分客户端会按 RFC 2109 给值加双引号
+<span class="pc bpc" id="L85" title="3 of 6 branches missed.">                if (value.length() &gt;= 2 &amp;&amp; value.startsWith(&quot;\&quot;&quot;) &amp;&amp; value.endsWith(&quot;\&quot;&quot;)) {</span>
+<span class="fc" id="L86">                    value = value.substring(1, value.length() - 1);</span>
+                }
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">                return value.isEmpty() ? null : value;</span>
+            }
+        }
+<span class="nc" id="L91">        return null;</span>
+    }
+
+<span class="fc" id="L94">    private record Session(int userId, Instant expiresAt) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

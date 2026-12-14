@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AppServices.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui</a> &gt; <span class="el_source">AppServices.java</span></div><h1>AppServices.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui;
+
+import com.campus.recycle.dao.CategoryDao;
+import com.campus.recycle.dao.FavoriteDao;
+import com.campus.recycle.dao.FlowRecordDao;
+import com.campus.recycle.dao.ItemDao;
+import com.campus.recycle.dao.ItemImageDao;
+import com.campus.recycle.dao.RefundDao;
+import com.campus.recycle.dao.ReviewDao;
+import com.campus.recycle.dao.StatisticsDao;
+import com.campus.recycle.dao.UserDao;
+import com.campus.recycle.db.DatabaseInitializer;
+import com.campus.recycle.service.AdminService;
+import com.campus.recycle.service.CategoryService;
+import com.campus.recycle.service.CreditService;
+import com.campus.recycle.service.FavoriteService;
+import com.campus.recycle.service.FlowService;
+import com.campus.recycle.service.ItemService;
+import com.campus.recycle.service.ProfileService;
+import com.campus.recycle.service.RefundService;
+import com.campus.recycle.service.ReviewService;
+import com.campus.recycle.service.StatisticsService;
+import com.campus.recycle.service.UserService;
+
+/**
+ * Application composition root: initializes persistence and assembles services.
+ */
+public final class AppServices {
+
+    private final UserService userService;
+    private final ItemService itemService;
+    private final CategoryService categoryService;
+    private final FavoriteService favoriteService;
+    private final FlowService flowService;
+    private final ReviewService reviewService;
+    private final StatisticsService statisticsService;
+    private final AdminService adminService;
+    private final CreditService creditService;
+    private final ProfileService profileService;
+    private final RefundService refundService;
+
+<span class="fc" id="L42">    private AppServices() {</span>
+<span class="fc" id="L43">        UserDao userDao = new UserDao();</span>
+<span class="fc" id="L44">        CategoryDao categoryDao = new CategoryDao();</span>
+<span class="fc" id="L45">        ItemDao itemDao = new ItemDao();</span>
+<span class="fc" id="L46">        ItemImageDao itemImageDao = new ItemImageDao();</span>
+<span class="fc" id="L47">        FavoriteDao favoriteDao = new FavoriteDao();</span>
+<span class="fc" id="L48">        FlowRecordDao flowRecordDao = new FlowRecordDao();</span>
+<span class="fc" id="L49">        ReviewDao reviewDao = new ReviewDao();</span>
+<span class="fc" id="L50">        RefundDao refundDao = new RefundDao();</span>
+<span class="fc" id="L51">        StatisticsDao statisticsDao = new StatisticsDao();</span>
+<span class="fc" id="L52">        creditService = new CreditService(userDao);</span>
+<span class="fc" id="L53">        userService = new UserService(userDao);</span>
+<span class="fc" id="L54">        itemService = new ItemService(itemDao, categoryDao, userDao, itemImageDao);</span>
+<span class="fc" id="L55">        categoryService = new CategoryService(categoryDao, itemDao);</span>
+<span class="fc" id="L56">        favoriteService = new FavoriteService(favoriteDao, itemDao, userDao);</span>
+<span class="fc" id="L57">        flowService = new FlowService(flowRecordDao, itemDao, userDao, creditService);</span>
+<span class="fc" id="L58">        reviewService = new ReviewService(reviewDao, flowRecordDao, userDao, creditService,</span>
+                refundDao);
+<span class="fc" id="L60">        refundService = new RefundService(refundDao, flowRecordDao, itemDao);</span>
+<span class="fc" id="L61">        statisticsService = new StatisticsService(statisticsDao);</span>
+<span class="fc" id="L62">        adminService = new AdminService(userDao, itemDao, flowRecordDao, categoryService,</span>
+                creditService);
+<span class="fc" id="L64">        profileService = new ProfileService(userDao, itemDao, flowRecordDao, favoriteDao,</span>
+                reviewService);
+<span class="fc" id="L66">    }</span>
+
+    public static AppServices initialize() {
+<span class="fc" id="L69">        DatabaseInitializer.initSchema();</span>
+<span class="fc" id="L70">        DatabaseInitializer.seed();</span>
+<span class="fc" id="L71">        return new AppServices();</span>
+    }
+
+    public UserService getUserService() {
+<span class="fc" id="L75">        return userService;</span>
+    }
+
+    public ItemService getItemService() {
+<span class="fc" id="L79">        return itemService;</span>
+    }
+
+    public CategoryService getCategoryService() {
+<span class="fc" id="L83">        return categoryService;</span>
+    }
+
+    public FavoriteService getFavoriteService() {
+<span class="fc" id="L87">        return favoriteService;</span>
+    }
+
+    public FlowService getFlowService() {
+<span class="fc" id="L91">        return flowService;</span>
+    }
+
+    public ReviewService getReviewService() {
+<span class="fc" id="L95">        return reviewService;</span>
+    }
+
+    public StatisticsService getStatisticsService() {
+<span class="fc" id="L99">        return statisticsService;</span>
+    }
+
+    public AdminService getAdminService() {
+<span class="fc" id="L103">        return adminService;</span>
+    }
+
+    public CreditService getCreditService() {
+<span class="fc" id="L107">        return creditService;</span>
+    }
+
+    public ProfileService getProfileService() {
+<span class="fc" id="L111">        return profileService;</span>
+    }
+
+    public RefundService getRefundService() {
+<span class="fc" id="L115">        return refundService;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

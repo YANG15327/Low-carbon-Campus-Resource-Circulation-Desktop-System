@@ -10,8 +10,12 @@ import com.campus.recycle.model.FlowRecord;
 import com.campus.recycle.model.FlowStatus;
 import com.campus.recycle.model.ItemStatus;
 import com.campus.recycle.model.Refund;
+import com.campus.recycle.util.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -39,29 +43,41 @@ public class RefundService {
      * 买家申请退货退款：仅本人、已完成的交易、且完成时间在 7 天内可申请，每笔交易仅一次。
      */
     public Refund request(int flowId, int buyerId, String reason) {
-        FlowRecord flow = flowRecordDao.findById(flowId)
-                .orElseThrow(() -> new NotFoundException("流转记录不存在: id=" + flowId));
-        if (flow.getBuyerId() != buyerId) {
-            throw new PermissionDeniedException("只有买家可以申请退货");
-        }
-        if (flow.getStatus() != FlowStatus.COMPLETED) {
-            throw new ValidationException("只有已完成的交易可以申请退货");
-        }
-        if (refundDao.findByFlow(flowId).isPresent()) {
-            throw new ValidationException("该交易已申请过退货");
-        }
-        if (!isRefundable(flow)) {
-            throw new ValidationException("已超过 " + REFUND_WINDOW_DAYS + " 天无理由退货期限");
-        }
         if (reason != null && reason.length() > 500) {
             throw new ValidationException("退货原因不能超过 500 个字符");
         }
+        return TransactionTemplate.execute(() -> {
+            FlowRecord flow = flowRecordDao.findById(flowId)
+                    .orElseThrow(() -> new NotFoundException("流转记录不存在: id=" + flowId));
+            if (flow.getBuyerId() != buyerId) {
+                throw new PermissionDeniedException("只有买家可以申请退货");
+            }
+            if (flow.getStatus() != FlowStatus.COMPLETED) {
+                throw new ValidationException("只有已完成的交易可以申请退货");
+            }
+            if (refundDao.findByFlow(flowId).isPresent()) {
+                throw new ValidationException("该交易已申请过退货");
+            }
+            if (!isWithinWindow(flow)) {
+                throw new ValidationException("已超过 " + REFUND_WINDOW_DAYS + " 天无理由退货期限");
+            }
 
-        int id = refundDao.insert(new Refund(null, flowId, buyerId, normalize(reason), null));
-        itemDao.findById(flow.getItemId())
-                .filter(item -> item.getStatus() == ItemStatus.SOLD)
-                .ifPresent(item -> itemDao.updateStatus(item.getId(), ItemStatus.AVAILABLE));
-        return refundDao.findById(id).orElseThrow(() -> new NotFoundException("退货记录创建失败"));
+            int id = refundDao.insert(new Refund(null, flowId, buyerId, normalize(reason), null));
+            itemDao.findById(flow.getItemId())
+                    .filter(item -> item.getStatus() == ItemStatus.SOLD)
+                    .ifPresent(item -> itemDao.updateStatus(item.getId(), ItemStatus.AVAILABLE));
+            return refundDao.findById(id)
+                    .orElseThrow(() -> new NotFoundException("退货记录创建失败"));
+        });
+    }
+
+    /** 批量查询多条流转记录的退货记录，按流转记录 ID 索引。 */
+    public Map<Integer, Refund> findByFlows(Collection<Integer> flowIds) {
+        Map<Integer, Refund> refunds = new LinkedHashMap<>();
+        for (Refund refund : refundDao.findByFlowIds(flowIds)) {
+            refunds.put(refund.getFlowRecordId(), refund);
+        }
+        return refunds;
     }
 
     public Optional<Refund> findByFlow(int flowId) {
@@ -74,10 +90,12 @@ public class RefundService {
 
     /** 是否处于可无理由退货窗口期内（已完成且未退货）。 */
     public boolean isRefundable(FlowRecord flow) {
+        return isWithinWindow(flow) && refundDao.findByFlow(flow.getId()).isEmpty();
+    }
+
+    /** 是否处于退货时间窗口内（只判断时间，不查询退货记录）。 */
+    public boolean isWithinWindow(FlowRecord flow) {
         if (flow.getStatus() != FlowStatus.COMPLETED || flow.getCompletedAt() == null) {
-            return false;
-        }
-        if (refundDao.findByFlow(flow.getId()).isPresent()) {
             return false;
         }
         return !LocalDateTime.now().isAfter(flow.getCompletedAt().plusDays(REFUND_WINDOW_DAYS));

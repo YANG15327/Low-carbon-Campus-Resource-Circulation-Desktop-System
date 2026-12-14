@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">UserDao.java</span></div><h1>UserDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.User;
+import com.campus.recycle.model.UserRole;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 用户数据访问对象（DAO 模式）。
+ */
+<span class="fc" id="L14">public class UserDao extends DaoSupport {</span>
+
+    public Optional&lt;User&gt; findById(int id) {
+<span class="fc" id="L17">        return queryOptional(</span>
+                &quot;SELECT * FROM user WHERE id = ?&quot;,
+<span class="fc" id="L19">                ps -&gt; ps.setInt(1, id),</span>
+                this::mapRow);
+    }
+
+    public Optional&lt;User&gt; findByUsername(String username) {
+<span class="fc" id="L24">        return queryOptional(</span>
+                &quot;SELECT * FROM user WHERE username = ?&quot;,
+<span class="fc" id="L26">                ps -&gt; ps.setString(1, username),</span>
+                this::mapRow);
+    }
+
+    public List&lt;User&gt; findAll() {
+<span class="fc" id="L31">        return queryList(&quot;SELECT * FROM user ORDER BY id&quot;, ps -&gt; {</span>
+<span class="fc" id="L32">        }, this::mapRow);</span>
+    }
+
+    public boolean existsByUsername(String username) {
+<span class="fc" id="L36">        return queryOptional(</span>
+                &quot;SELECT 1 FROM user WHERE username = ?&quot;,
+<span class="fc" id="L38">                ps -&gt; ps.setString(1, username),</span>
+<span class="fc" id="L39">                rs -&gt; 1).isPresent();</span>
+    }
+
+    /** 插入用户，返回自增主键。 */
+    public int insert(User user) {
+<span class="fc" id="L44">        return insert(</span>
+                &quot;INSERT INTO user (username, password_hash, salt, role, credit_score, nickname, email) &quot;
+                        + &quot;VALUES (?, ?, ?, ?, ?, ?, ?)&quot;,
+                ps -&gt; {
+<span class="fc" id="L48">                    ps.setString(1, user.getUsername());</span>
+<span class="fc" id="L49">                    ps.setString(2, user.getPasswordHash());</span>
+<span class="fc" id="L50">                    ps.setString(3, user.getSalt());</span>
+<span class="fc" id="L51">                    ps.setString(4, user.getRole().name());</span>
+<span class="fc" id="L52">                    ps.setInt(5, user.getCreditScore());</span>
+<span class="fc" id="L53">                    setNullableString(ps, 6, user.getNickname());</span>
+<span class="fc" id="L54">                    setNullableString(ps, 7, user.getEmail());</span>
+<span class="fc" id="L55">                });</span>
+    }
+
+    /** 更新用户昵称与邮箱（不可变实体，仅更新可编辑字段）。 */
+    public boolean updateProfile(int id, String nickname, String email) {
+<span class="pc bpc" id="L60" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE user SET nickname = ?, email = ? WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L63">                    setNullableString(ps, 1, nickname);</span>
+<span class="fc" id="L64">                    setNullableString(ps, 2, email);</span>
+<span class="fc" id="L65">                    ps.setInt(3, id);</span>
+<span class="fc" id="L66">                }) &gt; 0;</span>
+    }
+
+    /** 更新密码（盐 + 哈希）。 */
+    public boolean updatePassword(int id, String passwordHash, String salt) {
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        return update(</span>
+                &quot;UPDATE user SET password_hash = ?, salt = ? WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="nc" id="L74">                    ps.setString(1, passwordHash);</span>
+<span class="nc" id="L75">                    ps.setString(2, salt);</span>
+<span class="nc" id="L76">                    ps.setInt(3, id);</span>
+<span class="nc" id="L77">                }) &gt; 0;</span>
+    }
+
+    /** 更新信用分数。 */
+    public boolean updateCreditScore(int id, int creditScore) {
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE user SET credit_score = ? WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L85">                    ps.setInt(1, creditScore);</span>
+<span class="fc" id="L86">                    ps.setInt(2, id);</span>
+<span class="fc" id="L87">                }) &gt; 0;</span>
+    }
+
+    public boolean delete(int id) {
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        return update(&quot;DELETE FROM user WHERE id = ?&quot;, ps -&gt; ps.setInt(1, id)) &gt; 0;</span>
+    }
+
+    private User mapRow(ResultSet rs) throws SQLException {
+<span class="fc" id="L95">        return new User(</span>
+<span class="fc" id="L96">                rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L97">                rs.getString(&quot;username&quot;),</span>
+<span class="fc" id="L98">                rs.getString(&quot;password_hash&quot;),</span>
+<span class="fc" id="L99">                rs.getString(&quot;salt&quot;),</span>
+<span class="fc" id="L100">                UserRole.valueOf(rs.getString(&quot;role&quot;)),</span>
+<span class="fc" id="L101">                rs.getInt(&quot;credit_score&quot;),</span>
+<span class="fc" id="L102">                rs.getString(&quot;nickname&quot;),</span>
+<span class="fc" id="L103">                rs.getString(&quot;email&quot;),</span>
+<span class="fc" id="L104">                parseDateTime(rs.getString(&quot;created_at&quot;)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

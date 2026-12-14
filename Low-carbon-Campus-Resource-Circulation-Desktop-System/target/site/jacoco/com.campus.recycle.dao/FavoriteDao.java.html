@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FavoriteDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">FavoriteDao.java</span></div><h1>FavoriteDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.Item;
+
+import java.util.List;
+
+/**
+ * 收藏关系数据访问对象。收藏项以物品实体返回，便于界面直接展示。
+ */
+<span class="fc" id="L10">public class FavoriteDao extends DaoSupport {</span>
+
+    private static final String SELECT_FAVORITE_ITEM =
+            &quot;SELECT i.*, EXISTS(SELECT 1 FROM item_image im WHERE im.item_id = i.id) AS has_image &quot;
+                    + &quot;FROM favorite f JOIN item i ON i.id = f.item_id&quot;;
+
+    /** 新增收藏；重复收藏时静默忽略。 */
+    public boolean add(int userId, int itemId) {
+<span class="fc bfc" id="L18" title="All 2 branches covered.">        return update(</span>
+                &quot;INSERT OR IGNORE INTO favorite (user_id, item_id) VALUES (?, ?)&quot;,
+                ps -&gt; {
+<span class="fc" id="L21">                    ps.setInt(1, userId);</span>
+<span class="fc" id="L22">                    ps.setInt(2, itemId);</span>
+<span class="fc" id="L23">                }) &gt; 0;</span>
+    }
+
+    public boolean remove(int userId, int itemId) {
+<span class="pc bpc" id="L27" title="1 of 2 branches missed.">        return update(</span>
+                &quot;DELETE FROM favorite WHERE user_id = ? AND item_id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L30">                    ps.setInt(1, userId);</span>
+<span class="fc" id="L31">                    ps.setInt(2, itemId);</span>
+<span class="fc" id="L32">                }) &gt; 0;</span>
+    }
+
+    public boolean exists(int userId, int itemId) {
+<span class="fc" id="L36">        return queryOptional(</span>
+                &quot;SELECT 1 FROM favorite WHERE user_id = ? AND item_id = ? LIMIT 1&quot;,
+                ps -&gt; {
+<span class="fc" id="L39">                    ps.setInt(1, userId);</span>
+<span class="fc" id="L40">                    ps.setInt(2, itemId);</span>
+<span class="fc" id="L41">                },</span>
+<span class="fc" id="L42">                rs -&gt; 1).isPresent();</span>
+    }
+
+    /** 某用户收藏的物品，按收藏时间倒序。 */
+    public List&lt;Item&gt; findItemsByUser(int userId) {
+<span class="fc" id="L47">        return queryList(</span>
+                SELECT_FAVORITE_ITEM + &quot; WHERE f.user_id = ? ORDER BY f.created_at DESC&quot;,
+<span class="fc" id="L49">                ps -&gt; ps.setInt(1, userId),</span>
+                ItemDao::mapRow);
+    }
+
+    /** 某用户收藏的物品 ID 集合。 */
+    public List&lt;Integer&gt; findItemIdsByUser(int userId) {
+<span class="fc" id="L55">        return queryList(</span>
+                &quot;SELECT item_id FROM favorite WHERE user_id = ?&quot;,
+<span class="fc" id="L57">                ps -&gt; ps.setInt(1, userId),</span>
+<span class="fc" id="L58">                rs -&gt; rs.getInt(1));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

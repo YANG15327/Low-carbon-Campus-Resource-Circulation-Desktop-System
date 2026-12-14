@@ -11,9 +11,12 @@ import com.campus.recycle.model.Item;
 import com.campus.recycle.model.ItemImage;
 import com.campus.recycle.model.ItemSearchCriteria;
 import com.campus.recycle.model.ItemStatus;
+import com.campus.recycle.util.TransactionTemplate;
 import com.campus.recycle.util.Validator;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -53,18 +56,20 @@ public class ItemService {
     /** 发布闲置物品，可同时上传一张图片。 */
     public Item publish(int sellerId, int categoryId, String name, String description,
                         double price, List<String> tags, byte[] imageData) {
-        validateItemFields(name, description, price);
-        requireUser(sellerId);
-        requireCategory(categoryId);
-        String imageType = imageData == null ? null : validateImage(imageData);
+        return TransactionTemplate.execute(() -> {
+            validateItemFields(name, description, price);
+            requireUser(sellerId);
+            requireCategory(categoryId);
+            String imageType = imageData == null ? null : validateImage(imageData);
 
-        Item item = new Item(null, sellerId, categoryId, name, description, price,
-                ItemStatus.AVAILABLE, tags, null, null);
-        int id = itemDao.insert(item);
-        if (imageData != null) {
-            itemImageDao.save(id, imageType, imageData);
-        }
-        return itemDao.findById(id).orElseThrow(() -> new NotFoundException("物品创建失败"));
+            Item item = new Item(null, sellerId, categoryId, name, description, price,
+                    ItemStatus.AVAILABLE, tags, null, null);
+            int id = itemDao.insert(item);
+            if (imageData != null) {
+                itemImageDao.save(id, imageType, imageData);
+            }
+            return itemDao.findById(id).orElseThrow(() -> new NotFoundException("物品创建失败"));
+        });
     }
 
     /** 修改物品（仅发布者本人，全量更新）。 */
@@ -79,20 +84,22 @@ public class ItemService {
                        byte[] imageData, boolean removeImage) {
         Item existing = requireItem(itemId);
         requireOwner(existing, operatorId);
-        validateItemFields(name, description, price);
-        requireCategory(categoryId);
-        String imageType = imageData == null ? null : validateImage(imageData);
+        return TransactionTemplate.execute(() -> {
+            validateItemFields(name, description, price);
+            requireCategory(categoryId);
+            String imageType = imageData == null ? null : validateImage(imageData);
 
-        Item updated = new Item(existing.getId(), existing.getSellerId(), categoryId,
-                name, description, price, existing.getStatus(), tags,
-                existing.getCreatedAt(), null);
-        itemDao.update(updated);
-        if (imageData != null) {
-            itemImageDao.save(itemId, imageType, imageData);
-        } else if (removeImage) {
-            itemImageDao.deleteByItemId(itemId);
-        }
-        return itemDao.findById(itemId).orElseThrow();
+            Item updated = new Item(existing.getId(), existing.getSellerId(), categoryId,
+                    name, description, price, existing.getStatus(), tags,
+                    existing.getCreatedAt(), null);
+            itemDao.update(updated);
+            if (imageData != null) {
+                itemImageDao.save(itemId, imageType, imageData);
+            } else if (removeImage) {
+                itemImageDao.deleteByItemId(itemId);
+            }
+            return itemDao.findById(itemId).orElseThrow();
+        });
     }
 
     /** 上传或替换物品图片（仅发布者本人）。 */
@@ -130,6 +137,11 @@ public class ItemService {
 
     public Optional<Item> findById(int itemId) {
         return itemDao.findById(itemId);
+    }
+
+    /** 批量查询物品，供流转列表等场景一次性加载。 */
+    public Map<Integer, Item> findByIds(Collection<Integer> itemIds) {
+        return itemDao.findByIds(itemIds);
     }
 
     private void validateItemFields(String name, String description, double price) {

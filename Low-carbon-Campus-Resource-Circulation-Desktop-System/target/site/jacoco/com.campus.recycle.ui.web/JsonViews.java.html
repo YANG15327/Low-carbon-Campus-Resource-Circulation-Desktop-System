@@ -1,0 +1,306 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JsonViews.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web</a> &gt; <span class="el_source">JsonViews.java</span></div><h1>JsonViews.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web;
+
+import com.campus.recycle.model.Category;
+import com.campus.recycle.model.CategoryStat;
+import com.campus.recycle.model.FlowRecord;
+import com.campus.recycle.model.Item;
+import com.campus.recycle.model.PersonalStatistics;
+import com.campus.recycle.model.ProfileSummary;
+import com.campus.recycle.model.Refund;
+import com.campus.recycle.model.Review;
+import com.campus.recycle.model.Statistics;
+import com.campus.recycle.model.User;
+import com.campus.recycle.service.CreditService;
+import com.campus.recycle.service.RefundService;
+import com.campus.recycle.ui.AppServices;
+
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 模型到 JSON 的统一视图组装器。
+ *
+ * &lt;p&gt;所有响应结构集中在这里维护：控制器不再各自拼接 JSON；用户昵称、收藏状态
+ * 在同一请求内缓存，流转列表会一次性批量加载物品、评价与退货记录，消除原先
+ * 每条记录多次查询的 N+1 问题。&lt;/p&gt;
+ */
+public final class JsonViews {
+
+<span class="fc" id="L35">    private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern(&quot;yyyy-MM-dd HH:mm&quot;);</span>
+
+    private final AppServices services;
+    private final User currentUser;
+<span class="fc" id="L39">    private final Map&lt;Integer, String&gt; userNames = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L40">    private final Map&lt;Integer, Item&gt; itemCache = new HashMap&lt;&gt;();</span>
+    private Set&lt;Integer&gt; favoriteIds;
+
+<span class="fc" id="L43">    public JsonViews(AppServices services, User currentUser) {</span>
+<span class="fc" id="L44">        this.services = services;</span>
+<span class="fc" id="L45">        this.currentUser = currentUser;</span>
+<span class="fc" id="L46">    }</span>
+
+    /** 当前登录用户信息（/api/me、登录、注册响应）。 */
+    public Json.Obj user(User user) {
+<span class="fc" id="L50">        return Json.obj()</span>
+<span class="fc" id="L51">                .put(&quot;id&quot;, user.getId())</span>
+<span class="fc" id="L52">                .put(&quot;username&quot;, user.getUsername())</span>
+<span class="fc" id="L53">                .put(&quot;nickname&quot;, displayName(user))</span>
+<span class="fc" id="L54">                .put(&quot;email&quot;, nullToEmpty(user.getEmail()))</span>
+<span class="fc" id="L55">                .put(&quot;role&quot;, user.getRole().getDisplayName())</span>
+<span class="fc" id="L56">                .put(&quot;roleCode&quot;, user.getRole().name())</span>
+<span class="fc" id="L57">                .put(&quot;creditScore&quot;, user.getCreditScore())</span>
+<span class="fc" id="L58">                .put(&quot;creditLevel&quot;, services.getCreditService().levelOf(user.getCreditScore()))</span>
+<span class="fc" id="L59">                .put(&quot;creditLimit&quot;, CreditService.MAX_CREDIT)</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">                .put(&quot;restricted&quot;, user.getCreditScore() &lt; CreditService.LOW_CREDIT_THRESHOLD);</span>
+    }
+
+    /** 管理员用户列表中的单行数据。 */
+    public Json.Obj userSummary(User user) {
+<span class="fc" id="L65">        return Json.obj()</span>
+<span class="fc" id="L66">                .put(&quot;id&quot;, user.getId())</span>
+<span class="fc" id="L67">                .put(&quot;username&quot;, user.getUsername())</span>
+<span class="fc" id="L68">                .put(&quot;nickname&quot;, displayName(user))</span>
+<span class="fc" id="L69">                .put(&quot;role&quot;, user.getRole().getDisplayName())</span>
+<span class="fc" id="L70">                .put(&quot;roleCode&quot;, user.getRole().name())</span>
+<span class="fc" id="L71">                .put(&quot;creditScore&quot;, user.getCreditScore())</span>
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">                .put(&quot;createdAt&quot;, user.getCreatedAt() == null ? &quot;&quot; : MINUTE.format(user.getCreatedAt()));</span>
+    }
+
+    /** 管理员用户列表。 */
+    public Json.Arr users(List&lt;User&gt; users) {
+<span class="fc" id="L77">        Json.Arr array = Json.arr();</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">        for (User user : users) {</span>
+<span class="fc" id="L79">            array.add(userSummary(user));</span>
+<span class="fc" id="L80">        }</span>
+<span class="fc" id="L81">        return array;</span>
+    }
+
+    public Json.Obj item(Item item) {
+<span class="fc" id="L85">        Json.Arr tags = Json.arr();</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        for (String tag : item.getTags()) {</span>
+<span class="fc" id="L87">            tags.add(tag);</span>
+<span class="fc" id="L88">        }</span>
+<span class="fc" id="L89">        return Json.obj()</span>
+<span class="fc" id="L90">                .put(&quot;id&quot;, item.getId())</span>
+<span class="fc" id="L91">                .put(&quot;sellerId&quot;, item.getSellerId())</span>
+<span class="fc" id="L92">                .put(&quot;sellerName&quot;, nameOf(item.getSellerId()))</span>
+<span class="fc" id="L93">                .put(&quot;categoryId&quot;, item.getCategoryId())</span>
+<span class="fc" id="L94">                .put(&quot;name&quot;, item.getName())</span>
+<span class="fc" id="L95">                .put(&quot;description&quot;, nullToEmpty(item.getDescription()))</span>
+<span class="fc" id="L96">                .put(&quot;price&quot;, item.getPrice())</span>
+<span class="fc" id="L97">                .put(&quot;status&quot;, item.getStatus().name())</span>
+<span class="fc" id="L98">                .put(&quot;statusName&quot;, item.getStatus().getDisplayName())</span>
+<span class="fc" id="L99">                .put(&quot;tags&quot;, tags)</span>
+<span class="fc" id="L100">                .put(&quot;hasImage&quot;, item.hasImage())</span>
+<span class="fc" id="L101">                .put(&quot;favorited&quot;, favoriteIds().contains(item.getId()))</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">                .put(&quot;imageUrl&quot;, item.hasImage() ? &quot;/api/items/&quot; + item.getId() + &quot;/image&quot; : null);</span>
+    }
+
+    public Json.Arr items(List&lt;Item&gt; items) {
+<span class="fc" id="L106">        Json.Arr array = Json.arr();</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (Item item : items) {</span>
+<span class="fc" id="L108">            array.add(item(item));</span>
+<span class="fc" id="L109">        }</span>
+<span class="fc" id="L110">        return array;</span>
+    }
+
+    public Json.Obj category(Category category) {
+<span class="fc" id="L114">        return Json.obj()</span>
+<span class="fc" id="L115">                .put(&quot;id&quot;, category.getId())</span>
+<span class="fc" id="L116">                .put(&quot;name&quot;, category.getName())</span>
+<span class="fc" id="L117">                .put(&quot;description&quot;, nullToEmpty(category.getDescription()));</span>
+    }
+
+    public Json.Arr categories(List&lt;Category&gt; categories) {
+<span class="fc" id="L121">        Json.Arr array = Json.arr();</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        for (Category category : categories) {</span>
+<span class="fc" id="L123">            array.add(category(category));</span>
+<span class="fc" id="L124">        }</span>
+<span class="fc" id="L125">        return array;</span>
+    }
+
+    public Json.Obj profile(ProfileSummary profile) {
+<span class="fc" id="L129">        return Json.obj()</span>
+<span class="fc" id="L130">                .put(&quot;user&quot;, user(profile.getUser()))</span>
+<span class="fc" id="L131">                .put(&quot;publishedItems&quot;, profile.getPublishedItems())</span>
+<span class="fc" id="L132">                .put(&quot;soldItems&quot;, profile.getSoldItems())</span>
+<span class="fc" id="L133">                .put(&quot;completedAsBuyer&quot;, profile.getCompletedAsBuyer())</span>
+<span class="fc" id="L134">                .put(&quot;completedAsSeller&quot;, profile.getCompletedAsSeller())</span>
+<span class="fc" id="L135">                .put(&quot;favoriteItems&quot;, profile.getFavoriteItems())</span>
+<span class="fc" id="L136">                .put(&quot;averageRating&quot;, round1(profile.getAverageRating()))</span>
+<span class="fc" id="L137">                .put(&quot;reviewCount&quot;, profile.getReviewCount())</span>
+<span class="fc" id="L138">                .put(&quot;reviews&quot;, reviews(profile.getReviews()));</span>
+    }
+
+    public Json.Obj review(Review review) {
+<span class="fc" id="L142">        return Json.obj()</span>
+<span class="fc" id="L143">                .put(&quot;id&quot;, review.getId())</span>
+<span class="fc" id="L144">                .put(&quot;flowRecordId&quot;, review.getFlowRecordId())</span>
+<span class="fc" id="L145">                .put(&quot;reviewerId&quot;, review.getReviewerId())</span>
+<span class="fc" id="L146">                .put(&quot;reviewerName&quot;, nameOf(review.getReviewerId()))</span>
+<span class="fc" id="L147">                .put(&quot;revieweeId&quot;, review.getRevieweeId())</span>
+<span class="fc" id="L148">                .put(&quot;rating&quot;, review.getRating())</span>
+<span class="fc" id="L149">                .put(&quot;comment&quot;, nullToEmpty(review.getComment()))</span>
+<span class="pc bpc" id="L150" title="1 of 2 branches missed.">                .put(&quot;createdAt&quot;, review.getCreatedAt() == null</span>
+<span class="pc" id="L151">                        ? &quot;&quot; : MINUTE.format(review.getCreatedAt()));</span>
+    }
+
+    public Json.Arr reviews(List&lt;Review&gt; reviews) {
+<span class="fc" id="L155">        Json.Arr array = Json.arr();</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        for (Review review : reviews) {</span>
+<span class="fc" id="L157">            array.add(review(review));</span>
+<span class="fc" id="L158">        }</span>
+<span class="fc" id="L159">        return array;</span>
+    }
+
+    /** 单条流转记录（预订 / 购买接口即时返回）。 */
+    public Json.Obj flow(FlowRecord flow) {
+<span class="fc" id="L164">        Item item = itemCache.computeIfAbsent(flow.getItemId(),</span>
+<span class="fc" id="L165">                id -&gt; services.getItemService().findById(id).orElse(null));</span>
+<span class="fc" id="L166">        List&lt;Review&gt; reviews = services.getReviewService().listForFlow(flow.getId());</span>
+<span class="fc" id="L167">        Refund refund = services.getRefundService().findByFlow(flow.getId()).orElse(null);</span>
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">        boolean reviewed = currentUser != null</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">                &amp;&amp; services.getReviewService().hasReviewed(flow.getId(), currentUser.getId());</span>
+<span class="fc" id="L170">        return flow(flow, item, reviews, refund, reviewed);</span>
+    }
+
+    /** 批量组装流转记录，避免逐条查询物品、评价与退货记录。 */
+    public Json.Arr flows(List&lt;FlowRecord&gt; flows) {
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">        if (flows.isEmpty()) {</span>
+<span class="nc" id="L176">            return Json.arr();</span>
+        }
+<span class="fc" id="L178">        List&lt;Integer&gt; flowIds = new ArrayList&lt;&gt;(flows.size());</span>
+<span class="fc" id="L179">        Set&lt;Integer&gt; itemIds = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">        for (FlowRecord flow : flows) {</span>
+<span class="fc" id="L181">            flowIds.add(flow.getId());</span>
+<span class="fc" id="L182">            itemIds.add(flow.getItemId());</span>
+<span class="fc" id="L183">        }</span>
+<span class="fc" id="L184">        Map&lt;Integer, Item&gt; items = services.getItemService().findByIds(itemIds);</span>
+<span class="fc" id="L185">        Map&lt;Integer, List&lt;Review&gt;&gt; reviews = services.getReviewService().listForFlows(flowIds);</span>
+<span class="fc" id="L186">        Map&lt;Integer, Refund&gt; refunds = services.getRefundService().findByFlows(flowIds);</span>
+<span class="pc bpc" id="L187" title="1 of 2 branches missed.">        Set&lt;Integer&gt; reviewed = currentUser == null</span>
+<span class="nc" id="L188">                ? Set.of()</span>
+<span class="fc" id="L189">                : services.getReviewService().reviewedFlowIds(currentUser.getId(), flowIds);</span>
+
+<span class="fc" id="L191">        Json.Arr array = Json.arr();</span>
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        for (FlowRecord flow : flows) {</span>
+<span class="fc" id="L193">            array.add(flow(flow, items.get(flow.getItemId()),</span>
+<span class="fc" id="L194">                    reviews.getOrDefault(flow.getId(), List.of()),</span>
+<span class="fc" id="L195">                    refunds.get(flow.getId()),</span>
+<span class="fc" id="L196">                    reviewed.contains(flow.getId())));</span>
+<span class="fc" id="L197">        }</span>
+<span class="fc" id="L198">        return array;</span>
+    }
+
+    public Json.Obj statistics(Statistics statistics) {
+<span class="fc" id="L202">        return Json.obj()</span>
+<span class="fc" id="L203">                .put(&quot;scope&quot;, &quot;platform&quot;)</span>
+<span class="fc" id="L204">                .put(&quot;totalItems&quot;, statistics.getTotalItems())</span>
+<span class="fc" id="L205">                .put(&quot;availableItems&quot;, statistics.getAvailableItems())</span>
+<span class="fc" id="L206">                .put(&quot;reservedItems&quot;, statistics.getReservedItems())</span>
+<span class="fc" id="L207">                .put(&quot;soldItems&quot;, statistics.getSoldItems())</span>
+<span class="fc" id="L208">                .put(&quot;removedItems&quot;, statistics.getRemovedItems())</span>
+<span class="fc" id="L209">                .put(&quot;totalUsers&quot;, statistics.getTotalUsers())</span>
+<span class="fc" id="L210">                .put(&quot;totalFavorites&quot;, statistics.getTotalFavorites())</span>
+<span class="fc" id="L211">                .put(&quot;totalFlows&quot;, statistics.getTotalFlows())</span>
+<span class="fc" id="L212">                .put(&quot;completedFlows&quot;, statistics.getCompletedFlows())</span>
+<span class="fc" id="L213">                .put(&quot;refundedFlows&quot;, statistics.getRefundedFlows())</span>
+<span class="fc" id="L214">                .put(&quot;carbonReductionKg&quot;, statistics.getCarbonReductionKg())</span>
+<span class="fc" id="L215">                .put(&quot;categories&quot;, categoryStats(statistics.getCategories()));</span>
+    }
+
+    public Json.Obj personalStatistics(PersonalStatistics statistics) {
+<span class="fc" id="L219">        return Json.obj()</span>
+<span class="fc" id="L220">                .put(&quot;scope&quot;, &quot;personal&quot;)</span>
+<span class="fc" id="L221">                .put(&quot;nickname&quot;, statistics.getNickname())</span>
+<span class="fc" id="L222">                .put(&quot;publishedItems&quot;, statistics.getPublishedItems())</span>
+<span class="fc" id="L223">                .put(&quot;availableItems&quot;, statistics.getAvailableItems())</span>
+<span class="fc" id="L224">                .put(&quot;soldItems&quot;, statistics.getSoldItems())</span>
+<span class="fc" id="L225">                .put(&quot;removedItems&quot;, statistics.getRemovedItems())</span>
+<span class="fc" id="L226">                .put(&quot;completedAsBuyer&quot;, statistics.getCompletedAsBuyer())</span>
+<span class="fc" id="L227">                .put(&quot;completedAsSeller&quot;, statistics.getCompletedAsSeller())</span>
+<span class="fc" id="L228">                .put(&quot;refundedFlows&quot;, statistics.getRefundedFlows())</span>
+<span class="fc" id="L229">                .put(&quot;favoriteItems&quot;, statistics.getFavoriteItems())</span>
+<span class="fc" id="L230">                .put(&quot;carbonReductionKg&quot;, statistics.getCarbonReductionKg())</span>
+<span class="fc" id="L231">                .put(&quot;categories&quot;, categoryStats(statistics.getCategories()));</span>
+    }
+
+    private Json.Obj flow(FlowRecord flow, Item item, List&lt;Review&gt; reviews,
+                          Refund refund, boolean reviewed) {
+<span class="pc bpc" id="L236" title="1 of 4 branches missed.">        boolean isBuyer = currentUser != null &amp;&amp; flow.getBuyerId().equals(currentUser.getId());</span>
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        boolean refunded = refund != null;</span>
+<span class="fc bfc" id="L238" title="All 4 branches covered.">        boolean refundable = !refunded &amp;&amp; isBuyer</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">                &amp;&amp; services.getRefundService().isWithinWindow(flow);</span>
+<span class="fc" id="L240">        return Json.obj()</span>
+<span class="fc" id="L241">                .put(&quot;id&quot;, flow.getId())</span>
+<span class="fc" id="L242">                .put(&quot;itemId&quot;, flow.getItemId())</span>
+<span class="pc bpc" id="L243" title="1 of 2 branches missed.">                .put(&quot;itemName&quot;, item == null ? &quot;已删除物品&quot; : item.getName())</span>
+<span class="fc" id="L244">                .put(&quot;buyerId&quot;, flow.getBuyerId())</span>
+<span class="fc" id="L245">                .put(&quot;sellerId&quot;, flow.getSellerId())</span>
+<span class="fc" id="L246">                .put(&quot;buyerName&quot;, nameOf(flow.getBuyerId()))</span>
+<span class="fc" id="L247">                .put(&quot;sellerName&quot;, nameOf(flow.getSellerId()))</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">                .put(&quot;role&quot;, isBuyer ? &quot;买家&quot; : &quot;卖家&quot;)</span>
+<span class="fc" id="L249">                .put(&quot;status&quot;, flow.getStatus().name())</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">                .put(&quot;statusName&quot;, refunded ? &quot;已退货&quot; : flow.getStatus().getDisplayName())</span>
+<span class="pc bpc" id="L251" title="1 of 2 branches missed.">                .put(&quot;createdAt&quot;, flow.getCreatedAt() == null</span>
+<span class="pc" id="L252">                        ? &quot;&quot; : MINUTE.format(flow.getCreatedAt()))</span>
+<span class="fc bfc" id="L253" title="All 2 branches covered.">                .put(&quot;completedAt&quot;, flow.getCompletedAt() == null</span>
+<span class="fc" id="L254">                        ? null : MINUTE.format(flow.getCompletedAt()))</span>
+<span class="fc" id="L255">                .put(&quot;reviewed&quot;, reviewed)</span>
+<span class="fc" id="L256">                .put(&quot;refunded&quot;, refunded)</span>
+<span class="fc" id="L257">                .put(&quot;refundable&quot;, refundable)</span>
+<span class="fc" id="L258">                .put(&quot;refundWindowDays&quot;, RefundService.REFUND_WINDOW_DAYS)</span>
+<span class="fc" id="L259">                .put(&quot;refundDaysLeft&quot;, services.getRefundService().daysLeft(flow))</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">                .put(&quot;refundReason&quot;, refunded ? nullToEmpty(refund.getReason()) : null)</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">                .put(&quot;refundedAt&quot;, refunded</span>
+<span class="fc" id="L262">                        ? MINUTE.format(refund.getCreatedAt()) : null)</span>
+<span class="fc" id="L263">                .put(&quot;reviews&quot;, reviews(reviews));</span>
+    }
+
+    private Json.Arr categoryStats(List&lt;CategoryStat&gt; categories) {
+<span class="fc" id="L267">        Json.Arr array = Json.arr();</span>
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        for (CategoryStat category : categories) {</span>
+<span class="fc" id="L269">            array.add(Json.obj()</span>
+<span class="fc" id="L270">                    .put(&quot;categoryId&quot;, category.getCategoryId())</span>
+<span class="fc" id="L271">                    .put(&quot;categoryName&quot;, category.getCategoryName())</span>
+<span class="fc" id="L272">                    .put(&quot;itemCount&quot;, category.getItemCount())</span>
+<span class="fc" id="L273">                    .put(&quot;completedFlows&quot;, category.getCompletedFlows()));</span>
+<span class="fc" id="L274">        }</span>
+<span class="fc" id="L275">        return array;</span>
+    }
+
+    /** 用户显示名：优先昵称，其次用户名。 */
+    public static String displayName(User user) {
+<span class="pc bpc" id="L280" title="1 of 4 branches missed.">        return user.getNickname() == null || user.getNickname().isBlank()</span>
+<span class="fc" id="L281">                ? user.getUsername() : user.getNickname();</span>
+    }
+
+    private String nameOf(int userId) {
+<span class="fc" id="L285">        return userNames.computeIfAbsent(userId, id -&gt; services.getUserService().findById(id)</span>
+<span class="fc" id="L286">                .map(JsonViews::displayName).orElse(&quot;未知用户&quot;));</span>
+    }
+
+    private Set&lt;Integer&gt; favoriteIds() {
+<span class="fc bfc" id="L290" title="All 2 branches covered.">        if (favoriteIds == null) {</span>
+<span class="pc bpc" id="L291" title="1 of 2 branches missed.">            favoriteIds = currentUser == null</span>
+<span class="nc" id="L292">                    ? Set.of()</span>
+<span class="fc" id="L293">                    : new HashSet&lt;&gt;(services.getFavoriteService().listItemIds(currentUser.getId()));</span>
+        }
+<span class="fc" id="L295">        return favoriteIds;</span>
+    }
+
+    private static String nullToEmpty(String value) {
+<span class="fc bfc" id="L299" title="All 2 branches covered.">        return value == null ? &quot;&quot; : value;</span>
+    }
+
+    private static double round1(double value) {
+<span class="fc" id="L303">        return Math.round(value * 10.0) / 10.0;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

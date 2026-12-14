@@ -11,6 +11,8 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -90,6 +92,20 @@ public abstract class DaoSupport {
             ps.setNull(index, Types.VARCHAR);
         } else {
             ps.setString(index, value);
+        }
+    }
+
+    /** 生成 "?,?,?" 形式的 IN 子句占位符。 */
+    protected static String placeholders(int count) {
+        return String.join(",", Collections.nCopies(count, "?"));
+    }
+
+    /** 从起始下标开始依次绑定整型集合，用于 IN 查询。 */
+    protected static void setInts(PreparedStatement ps, Collection<Integer> values, int startIndex)
+            throws SQLException {
+        int index = startIndex;
+        for (Integer value : values) {
+            ps.setInt(index++, value);
         }
     }
 

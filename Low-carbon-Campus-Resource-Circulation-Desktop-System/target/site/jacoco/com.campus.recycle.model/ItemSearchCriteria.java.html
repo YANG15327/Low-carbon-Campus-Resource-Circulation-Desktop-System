@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ItemSearchCriteria.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.model</a> &gt; <span class="el_source">ItemSearchCriteria.java</span></div><h1>ItemSearchCriteria.java</h1><pre class="source lang-java linenums">package com.campus.recycle.model;
+
+/**
+ * 物品检索条件（不可变 ADT）。
+ *
+ * &lt;p&gt;封装「分类 / 关键词 / 价格区间 / 状态」等可选筛选条件，使用建造者模式
+ * 构建，便于扩展新的筛选维度而不改动检索接口。&lt;/p&gt;
+ */
+public final class ItemSearchCriteria {
+
+    private final Integer categoryId;
+    private final String keyword;
+    private final Double minPrice;
+    private final Double maxPrice;
+    private final ItemStatus status;
+    private final Integer sellerId;
+
+<span class="fc" id="L18">    private ItemSearchCriteria(Builder builder) {</span>
+<span class="fc" id="L19">        this.categoryId = builder.categoryId;</span>
+<span class="fc" id="L20">        this.keyword = builder.keyword;</span>
+<span class="fc" id="L21">        this.minPrice = builder.minPrice;</span>
+<span class="fc" id="L22">        this.maxPrice = builder.maxPrice;</span>
+<span class="fc" id="L23">        this.status = builder.status;</span>
+<span class="fc" id="L24">        this.sellerId = builder.sellerId;</span>
+<span class="fc" id="L25">    }</span>
+
+    public Integer getCategoryId() {
+<span class="fc" id="L28">        return categoryId;</span>
+    }
+
+    public String getKeyword() {
+<span class="fc" id="L32">        return keyword;</span>
+    }
+
+    public Double getMinPrice() {
+<span class="fc" id="L36">        return minPrice;</span>
+    }
+
+    public Double getMaxPrice() {
+<span class="fc" id="L40">        return maxPrice;</span>
+    }
+
+    public ItemStatus getStatus() {
+<span class="fc" id="L44">        return status;</span>
+    }
+
+    public Integer getSellerId() {
+<span class="fc" id="L48">        return sellerId;</span>
+    }
+
+    public static Builder builder() {
+<span class="fc" id="L52">        return new Builder();</span>
+    }
+
+    /** {@link ItemSearchCriteria} 建造器。 */
+    public static final class Builder {
+        private Integer categoryId;
+        private String keyword;
+        private Double minPrice;
+        private Double maxPrice;
+        private ItemStatus status;
+        private Integer sellerId;
+
+        private Builder() {
+        }
+
+        public Builder categoryId(Integer categoryId) {
+<span class="fc" id="L68">            this.categoryId = categoryId;</span>
+<span class="fc" id="L69">            return this;</span>
+        }
+
+        public Builder keyword(String keyword) {
+<span class="fc" id="L73">            this.keyword = keyword;</span>
+<span class="fc" id="L74">            return this;</span>
+        }
+
+        public Builder priceBetween(Double minPrice, Double maxPrice) {
+<span class="fc" id="L78">            this.minPrice = minPrice;</span>
+<span class="fc" id="L79">            this.maxPrice = maxPrice;</span>
+<span class="fc" id="L80">            return this;</span>
+        }
+
+        public Builder status(ItemStatus status) {
+<span class="fc" id="L84">            this.status = status;</span>
+<span class="fc" id="L85">            return this;</span>
+        }
+
+        public Builder sellerId(Integer sellerId) {
+<span class="fc" id="L89">            this.sellerId = sellerId;</span>
+<span class="fc" id="L90">            return this;</span>
+        }
+
+        public ItemSearchCriteria build() {
+<span class="pc bpc" id="L94" title="2 of 6 branches missed.">            if (minPrice != null &amp;&amp; maxPrice != null &amp;&amp; minPrice &gt; maxPrice) {</span>
+<span class="nc" id="L95">                throw new IllegalArgumentException(&quot;最低价不能高于最高价&quot;);</span>
+            }
+<span class="fc" id="L97">            return new ItemSearchCriteria(this);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

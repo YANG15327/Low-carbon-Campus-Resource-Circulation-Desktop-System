@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.net.CookieManager;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -28,7 +29,10 @@ class HtmlAppServerTest extends TestDatabaseSupport {
     private static final String PNG_BASE64 =
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
-    private final HttpClient client = HttpClient.newHttpClient();
+    // 会话改为 Cookie 后，测试客户端也需要保存并回传 Set-Cookie
+    private final HttpClient client = HttpClient.newBuilder()
+            .cookieHandler(new CookieManager())
+            .build();
     private AppServices services;
     private HtmlAppServer server;
     private String baseUrl;
@@ -44,6 +48,35 @@ class HtmlAppServerTest extends TestDatabaseSupport {
     @AfterEach
     protected void stopServer() {
         server.stop();
+    }
+
+    @Test
+    void sessionsAreIsolatedBetweenClientsAndLogoutInvalidates() throws Exception {
+        HttpClient second = HttpClient.newBuilder()
+                .cookieHandler(new CookieManager())
+                .build();
+
+        assertEquals(200, post("/api/login",
+                "username=linxiaoyu&password=campus2026").statusCode());
+        assertEquals(200, post(second, "/api/login",
+                "username=admin&password=admin123").statusCode());
+
+        assertTrue(get("/api/me").body().contains("linxiaoyu"));
+        assertTrue(get(second, "/api/me").body().contains("admin"));
+
+        assertEquals(200, post("/api/logout", "").statusCode());
+        assertEquals("{}", get("/api/me").body());
+        // 另一个会话不受影响
+        assertTrue(get(second, "/api/me").body().contains("admin"));
+    }
+
+    @Test
+    void listsCategoriesForFrontendFilters() throws Exception {
+        HttpResponse<String> response = get("/api/categories");
+
+        assertEquals(200, response.statusCode());
+        assertTrue(response.body().contains("教材书籍"));
+        assertTrue(response.body().contains("\"id\":1"));
     }
 
     @Test
@@ -255,7 +288,11 @@ class HtmlAppServerTest extends TestDatabaseSupport {
     }
 
     private HttpResponse<String> get(String path) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create(baseUrl + path)).GET().build(),
+        return get(client, path);
+    }
+
+    private HttpResponse<String> get(HttpClient httpClient, String path) throws Exception {
+        return httpClient.send(HttpRequest.newBuilder(URI.create(baseUrl + path)).GET().build(),
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
@@ -265,7 +302,12 @@ class HtmlAppServerTest extends TestDatabaseSupport {
     }
 
     private HttpResponse<String> post(String path, String form) throws Exception {
-        return client.send(HttpRequest.newBuilder(URI.create(baseUrl + path))
+        return post(client, path, form);
+    }
+
+    private HttpResponse<String> post(HttpClient httpClient, String path, String form)
+            throws Exception {
+        return httpClient.send(HttpRequest.newBuilder(URI.create(baseUrl + path))
                         .header("Content-Type", "application/x-www-form-urlencoded")
                         .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8))
                         .build(),

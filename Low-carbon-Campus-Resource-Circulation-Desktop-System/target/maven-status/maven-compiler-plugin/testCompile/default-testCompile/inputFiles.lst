@@ -15,5 +15,10 @@ C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-
 C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\service\StatisticsServiceTest.java
 C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\service\UserServiceTest.java
 C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\TestDatabaseSupport.java
+C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\ui\CampusRecycleAppTest.java
 C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\ui\HtmlAppServerTest.java
+C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\ui\web\ApiRouterTest.java
+C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\ui\web\JsonTest.java
+C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\ui\web\SessionStoreTest.java
 C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\util\PasswordUtilTest.java
+C:\Users\34067\Low-carbon-Campus-Resource-Circulation-Desktop-System\Low-carbon-Campus-Resource-Circulation-Desktop-System\src\test\java\com\campus\recycle\util\TransactionTemplateTest.java

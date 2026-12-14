@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DemoDataSeeder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.db</a> &gt; <span class="el_source">DemoDataSeeder.java</span></div><h1>DemoDataSeeder.java</h1><pre class="source lang-java linenums">package com.campus.recycle.db;
+
+import com.campus.recycle.exception.DataAccessException;
+import com.campus.recycle.util.DBManager;
+import com.campus.recycle.util.PasswordUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 演示数据初始化器：写入一批带真实照片的校园闲置物品、学生账号、收藏与流转记录。
+ *
+ * &lt;p&gt;物品照片以 JPEG 形式随程序打包在 {@code /demo} 资源目录中，启动时写入
+ * {@code item_image} 表的 BLOB 字段，因此无需联网即可在界面中看到真实照片。&lt;/p&gt;
+ *
+ * &lt;p&gt;幂等：仅当 {@code item} 表为空时写入；已有物品数据时直接跳过，不会覆盖用户
+ * 自己发布的内容。也可以单独执行本类的 {@code main} 方法为现有数据库补数据：&lt;/p&gt;
+ *
+ * &lt;pre&gt;{@code mvn -Pseed-demo exec:java}&lt;/pre&gt;
+ */
+public final class DemoDataSeeder {
+
+<span class="fc" id="L33">    private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);</span>
+
+    /** 全部演示学生账号的初始密码。 */
+    public static final String DEMO_PASSWORD = &quot;campus2026&quot;;
+
+    private static final String IMAGE_DIR = &quot;/demo/&quot;;
+    private static final String SEED_TIME = &quot;2026-09-01 09:00:00&quot;;
+
+    /** 演示学生账号（nickname、邮箱、信用分）；王浩然信用分低于 80，用于演示受限状态。 */
+<span class="fc" id="L42">    private static final List&lt;DemoUser&gt; USERS = List.of(</span>
+            new DemoUser(&quot;linxiaoyu&quot;, &quot;林小雨&quot;, &quot;linxiaoyu@campus.edu.cn&quot;, 96),
+            new DemoUser(&quot;chenzihao&quot;, &quot;陈子豪&quot;, &quot;chenzihao@campus.edu.cn&quot;, 100),
+            new DemoUser(&quot;suwan&quot;, &quot;苏婉&quot;, &quot;suwan@campus.edu.cn&quot;, 98),
+            new DemoUser(&quot;wanghaoran&quot;, &quot;王浩然&quot;, &quot;wanghaoran@campus.edu.cn&quot;, 78),
+            new DemoUser(&quot;zhaomin&quot;, &quot;赵敏&quot;, &quot;zhaomin@campus.edu.cn&quot;, 92),
+            new DemoUser(&quot;zhouzhou&quot;, &quot;周舟&quot;, &quot;zhouzhou@campus.edu.cn&quot;, 95),
+            new DemoUser(&quot;lisiyuan&quot;, &quot;李思远&quot;, &quot;lisiyuan@campus.edu.cn&quot;, 100));
+
+    /** 20 件闲置物品，每件配一张随包图片。 */
+<span class="fc" id="L52">    private static final List&lt;DemoItem&gt; ITEMS = List.of(</span>
+            new DemoItem(&quot;gaoshu&quot;, &quot;01-gaoshu.jpg&quot;, &quot;linxiaoyu&quot;, &quot;教材书籍&quot;,
+                    &quot;高等数学（同济第七版）上下册&quot;,
+                    &quot;上下册一套，上册有少量铅笔笔记已擦除，下册基本全新，无缺页。适合大一新生或考研复习。&quot;,
+                    25.00, &quot;SOLD&quot;, &quot;高等数学,考研,教材&quot;, &quot;2026-09-12 10:24:00&quot;),
+            new DemoItem(&quot;cprimer&quot;, &quot;02-c-primer-plus.jpg&quot;, &quot;chenzihao&quot;, &quot;教材书籍&quot;,
+                    &quot;C++ Primer Plus（第6版）中文版&quot;,
+                    &quot;只翻过前六章，书角有轻微磨损，内页干净无划线，附随书源码下载地址。&quot;,
+                    38.00, &quot;AVAILABLE&quot;, &quot;C++,编程,教材&quot;, &quot;2026-09-20 19:05:00&quot;),
+            new DemoItem(&quot;sapiens&quot;, &quot;03-sapiens.jpg&quot;, &quot;suwan&quot;, &quot;教材书籍&quot;,
+                    &quot;人类简史：从动物到上帝&quot;,
+                    &quot;精装版，读完一遍，无笔记无折角，书脊完好。宿舍自提或校内跑腿。&quot;,
+                    22.00, &quot;AVAILABLE&quot;, &quot;人文,课外书,精装&quot;, &quot;2026-09-26 15:40:00&quot;),
+            new DemoItem(&quot;santi&quot;, &quot;04-three-body.jpg&quot;, &quot;wanghaoran&quot;, &quot;教材书籍&quot;,
+                    &quot;三体全集（三册）&quot;,
+                    &quot;三册全套，九成新，仅第一册有几处荧光笔标记。已被学妹预订，周末面交。&quot;,
+                    45.00, &quot;RESERVED&quot;, &quot;科幻,刘慈欣,全集&quot;, &quot;2026-10-02 21:12:00&quot;),
+            new DemoItem(&quot;linalg&quot;, &quot;05-linear-algebra.jpg&quot;, &quot;zhaomin&quot;, &quot;教材书籍&quot;,
+                    &quot;线性代数附册 学习辅导与习题全解&quot;,
+                    &quot;同济版配套辅导，重点章节有详细批注，习题答案完整，适合期末突击。&quot;,
+                    12.00, &quot;AVAILABLE&quot;, &quot;线性代数,辅导书,同济&quot;, &quot;2026-10-08 09:30:00&quot;),
+            new DemoItem(&quot;xm4&quot;, &quot;06-sony-wh1000xm4.jpg&quot;, &quot;chenzihao&quot;, &quot;数码配件&quot;,
+                    &quot;索尼 WH-1000XM4 头戴式降噪耳机&quot;,
+                    &quot;2023 年购入，通勤和自习都在用，降噪正常，耳罩无脱皮，附原装收纳包和音频线。可当面试听。&quot;,
+                    899.00, &quot;AVAILABLE&quot;, &quot;降噪耳机,索尼,蓝牙&quot;, &quot;2026-10-11 20:18:00&quot;),
+            new DemoItem(&quot;g304&quot;, &quot;07-logitech-g304.jpg&quot;, &quot;zhouzhou&quot;, &quot;数码配件&quot;,
+                    &quot;罗技 G304 无线鼠标&quot;,
+                    &quot;毕业出，刚换过新电池，微动无连击，滚轮正常，含 USB 接收器。打游戏和办公都够用。&quot;,
+                    99.00, &quot;AVAILABLE&quot;, &quot;鼠标,无线,罗技&quot;, &quot;2026-10-15 13:02:00&quot;),
+            new DemoItem(&quot;gan65&quot;, &quot;08-ugreen-gan-65w.jpg&quot;, &quot;linxiaoyu&quot;, &quot;数码配件&quot;,
+                    &quot;绿联 65W 氮化镓充电器&quot;,
+                    &quot;一个头同时充笔记本和手机，体积小，出差必备。几乎全新，箱说全。&quot;,
+                    59.00, &quot;SOLD&quot;, &quot;充电器,氮化镓,65W&quot;, &quot;2026-10-18 08:45:00&quot;),
+            new DemoItem(&quot;usb64&quot;, &quot;09-kingston-usb.jpg&quot;, &quot;lisiyuan&quot;, &quot;数码配件&quot;,
+                    &quot;金士顿 64GB USB 3.2 U盘&quot;,
+                    &quot;只拷过课件和论文，读写正常，已格式化。挂绳有点旧，不影响使用。&quot;,
+                    25.00, &quot;AVAILABLE&quot;, &quot;U盘,64G,金士顿&quot;, &quot;2026-10-22 16:26:00&quot;),
+            new DemoItem(&quot;keyboard&quot;, &quot;10-mechanical-keyboard.jpg&quot;, &quot;wanghaoran&quot;, &quot;数码配件&quot;,
+                    &quot;珂芝 K87 机械键盘（茶轴）&quot;,
+                    &quot;白蓝配色，茶轴手感清脆不吵，键帽无打油，支持三模连接。宿舍用很合适。&quot;,
+                    129.00, &quot;AVAILABLE&quot;, &quot;机械键盘,茶轴,87键&quot;, &quot;2026-10-25 22:07:00&quot;),
+            new DemoItem(&quot;kindle&quot;, &quot;11-kindle-paperwhite.jpg&quot;, &quot;suwan&quot;, &quot;数码配件&quot;,
+                    &quot;Kindle Paperwhite 电子书阅读器（8GB）&quot;,
+                    &quot;看书神器，屏幕无划痕，背光正常，送原装保护套。考研党用来读文献也方便。&quot;,
+                    299.00, &quot;AVAILABLE&quot;, &quot;Kindle,电纸书,阅读&quot;, &quot;2026-10-28 11:33:00&quot;),
+            new DemoItem(&quot;yonex&quot;, &quot;12-yonex-racket.jpg&quot;, &quot;zhaomin&quot;, &quot;文体用品&quot;,
+                    &quot;尤尼克斯 天斧系列 羽毛球拍（4U）&quot;,
+                    &quot;4U 重量，拉 24 磅线，拍框无磕碰，附拍套和两条手胶。约球随时可试拍。&quot;,
+                    180.00, &quot;AVAILABLE&quot;, &quot;羽毛球拍,尤尼克斯,4U&quot;, &quot;2026-10-30 18:50:00&quot;),
+            new DemoItem(&quot;spalding&quot;, &quot;13-spalding-basketball.jpg&quot;, &quot;zhouzhou&quot;, &quot;文体用品&quot;,
+                    &quot;斯伯丁 TF-1000 篮球（7 号）&quot;,
+                    &quot;室内木地板用过几次，表皮无明显磨损，气足。送打气筒和球袋。&quot;,
+                    85.00, &quot;SOLD&quot;, &quot;篮球,斯伯丁,7号&quot;, &quot;2026-11-02 17:14:00&quot;),
+            new DemoItem(&quot;mat&quot;, &quot;14-yoga-mat.jpg&quot;, &quot;linxiaoyu&quot;, &quot;文体用品&quot;,
+                    &quot;加厚防滑瑜伽垫（183×80cm）&quot;,
+                    &quot;买来练了几次，TPE 材质无异味，附收纳带。已下架，先留着自己用。&quot;,
+                    30.00, &quot;REMOVED&quot;, &quot;瑜伽垫,健身,加厚&quot;, &quot;2026-11-05 07:58:00&quot;),
+            new DemoItem(&quot;lamp&quot;, &quot;15-mijia-desk-lamp.jpg&quot;, &quot;lisiyuan&quot;, &quot;生活物资&quot;,
+                    &quot;米家台灯 2 Lite（三档调光）&quot;,
+                    &quot;宿舍书桌用了一学期，三档色温，无频闪，底座无划痕。&quot;,
+                    69.00, &quot;AVAILABLE&quot;, &quot;台灯,护眼,米家&quot;, &quot;2026-11-08 21:40:00&quot;),
+            new DemoItem(&quot;thermos&quot;, &quot;16-thermos-bottle.jpg&quot;, &quot;suwan&quot;, &quot;生活物资&quot;,
+                    &quot;膳魔师 500ml 保温杯&quot;,
+                    &quot;保温效果依旧，早上装的热水到中午还烫，杯身无磕碰，已消毒。&quot;,
+                    55.00, &quot;AVAILABLE&quot;, &quot;保温杯,膳魔师,500ml&quot;, &quot;2026-11-12 09:16:00&quot;),
+            new DemoItem(&quot;desk&quot;, &quot;17-bed-desk.jpg&quot;, &quot;wanghaoran&quot;, &quot;生活物资&quot;,
+                    &quot;床上折叠小桌板&quot;,
+                    &quot;实木贴面，可折叠收纳，桌面无划痕，承重稳。冬天窝在被窝里赶 ddl 神器。&quot;,
+                    35.00, &quot;AVAILABLE&quot;, &quot;折叠桌,床上,宿舍&quot;, &quot;2026-11-15 20:02:00&quot;),
+            new DemoItem(&quot;backpack&quot;, &quot;18-drawstring-backpack.jpg&quot;, &quot;zhaomin&quot;, &quot;生活物资&quot;,
+                    &quot;轻便抽绳双肩包&quot;,
+                    &quot;日常上课装书和电脑都够，抽绳收口，肩带可调。洗过一次，无破损。&quot;,
+                    45.00, &quot;AVAILABLE&quot;, &quot;双肩包,抽绳,通勤&quot;, &quot;2026-11-18 12:37:00&quot;),
+            new DemoItem(&quot;fan&quot;, &quot;19-desk-fan.jpg&quot;, &quot;zhouzhou&quot;, &quot;生活物资&quot;,
+                    &quot;桌面静音小风扇（USB 供电）&quot;,
+                    &quot;三档风力，可 USB 供电，声音很小，适合宿舍桌面。扇叶已清洁。&quot;,
+                    19.00, &quot;AVAILABLE&quot;, &quot;小风扇,静音,USB&quot;, &quot;2026-11-21 19:25:00&quot;),
+            new DemoItem(&quot;giant&quot;, &quot;20-giant-bike.jpg&quot;, &quot;chenzihao&quot;, &quot;其他&quot;,
+                    &quot;捷安特 ATX 山地自行车（M 码）&quot;,
+                    &quot;毕业出，M 码车架，变速和刹车都刚保养过，送车锁。仅限校内自提，可试骑。&quot;,
+                    680.00, &quot;RESERVED&quot;, &quot;自行车,捷安特,山地车&quot;, &quot;2026-11-24 16:48:00&quot;));
+
+    /** 收藏关系（用户名 → 物品 slug）。 */
+<span class="fc" id="L135">    private static final List&lt;String[]&gt; FAVORITES = List.of(</span>
+            new String[]{&quot;linxiaoyu&quot;, &quot;xm4&quot;}, new String[]{&quot;linxiaoyu&quot;, &quot;kindle&quot;},
+            new String[]{&quot;linxiaoyu&quot;, &quot;giant&quot;}, new String[]{&quot;chenzihao&quot;, &quot;sapiens&quot;},
+            new String[]{&quot;chenzihao&quot;, &quot;lamp&quot;}, new String[]{&quot;chenzihao&quot;, &quot;backpack&quot;},
+            new String[]{&quot;suwan&quot;, &quot;xm4&quot;}, new String[]{&quot;suwan&quot;, &quot;desk&quot;},
+            new String[]{&quot;wanghaoran&quot;, &quot;fan&quot;}, new String[]{&quot;zhaomin&quot;, &quot;cprimer&quot;},
+            new String[]{&quot;zhaomin&quot;, &quot;thermos&quot;}, new String[]{&quot;zhouzhou&quot;, &quot;sapiens&quot;},
+            new String[]{&quot;zhouzhou&quot;, &quot;keyboard&quot;}, new String[]{&quot;lisiyuan&quot;, &quot;g304&quot;},
+            new String[]{&quot;lisiyuan&quot;, &quot;giant&quot;});
+
+    /** 流转记录：成交 / 预订 / 取消，成交记录附带双方互评。 */
+<span class="fc" id="L146">    private static final List&lt;DemoFlow&gt; FLOWS = List.of(</span>
+            new DemoFlow(&quot;gaoshu&quot;, &quot;suwan&quot;, &quot;linxiaoyu&quot;, &quot;COMPLETED&quot;,
+                    &quot;2026-09-18 12:10:00&quot;, &quot;2026-09-19 09:20:00&quot;,
+                    5, &quot;书很干净，学姐还送了笔记，超值！&quot;,
+                    5, &quot;爽快，当面交易很顺利。&quot;),
+            new DemoFlow(&quot;gan65&quot;, &quot;zhouzhou&quot;, &quot;linxiaoyu&quot;, &quot;COMPLETED&quot;,
+                    &quot;2026-10-06 18:42:00&quot;, &quot;2026-10-07 11:05:00&quot;,
+                    5, &quot;充电器几乎全新，比官网便宜一半。&quot;,
+                    5, &quot;准时到，沟通愉快。&quot;),
+            new DemoFlow(&quot;spalding&quot;, &quot;lisiyuan&quot;, &quot;zhouzhou&quot;, &quot;COMPLETED&quot;,
+                    &quot;2026-10-21 15:30:00&quot;, &quot;2026-10-22 10:15:00&quot;,
+                    4, &quot;球有点旧但手感不错，价格合适。&quot;,
+                    5, &quot;很爽快的学弟，还帮我带走了旧球袋。&quot;),
+            new DemoFlow(&quot;santi&quot;, &quot;linxiaoyu&quot;, &quot;wanghaoran&quot;, &quot;PENDING&quot;,
+                    &quot;2026-11-28 20:06:00&quot;, null, 0, null, 0, null),
+            new DemoFlow(&quot;giant&quot;, &quot;zhaomin&quot;, &quot;chenzihao&quot;, &quot;PENDING&quot;,
+                    &quot;2026-11-29 13:48:00&quot;, null, 0, null, 0, null),
+            new DemoFlow(&quot;mat&quot;, &quot;suwan&quot;, &quot;linxiaoyu&quot;, &quot;CANCELLED&quot;,
+                    &quot;2026-11-06 10:22:00&quot;, null, 0, null, 0, null));
+
+    private DemoDataSeeder() {
+        // 工具类，禁止实例化
+    }
+
+    /**
+     * 写入演示数据，返回新增物品数量。
+     *
+     * @return 实际写入的物品数；若表中已有物品则返回 0
+     */
+    public static int seed() {
+<span class="fc" id="L176">        Connection connection = DBManager.getInstance().getConnection();</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        if (count(connection, &quot;SELECT COUNT(*) FROM item&quot;) &gt; 0) {</span>
+<span class="fc" id="L178">            log.info(&quot;检测到已有物品数据，跳过演示数据初始化&quot;);</span>
+<span class="fc" id="L179">            return 0;</span>
+        }
+<span class="fc" id="L181">        boolean autoCommit = true;</span>
+        try {
+<span class="fc" id="L183">            autoCommit = connection.getAutoCommit();</span>
+<span class="fc" id="L184">            connection.setAutoCommit(false);</span>
+
+<span class="fc" id="L186">            Map&lt;String, Integer&gt; userIds = insertUsers(connection);</span>
+<span class="fc" id="L187">            Map&lt;String, Integer&gt; categoryIds = loadCategoryIds(connection);</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">            if (categoryIds.isEmpty()) {</span>
+<span class="nc" id="L189">                throw new DataAccessException(&quot;缺少默认分类，无法写入演示数据&quot;, null);</span>
+            }
+<span class="fc" id="L191">            Map&lt;String, Integer&gt; itemIds = insertItems(connection, userIds, categoryIds);</span>
+<span class="fc" id="L192">            int favorites = insertFavorites(connection, userIds, itemIds);</span>
+<span class="fc" id="L193">            int flows = insertFlows(connection, userIds, itemIds);</span>
+
+<span class="fc" id="L195">            connection.commit();</span>
+<span class="fc" id="L196">            log.info(&quot;演示数据初始化完成：{} 位学生、{} 件物品（均含真实照片）、{} 条收藏、{} 条流转记录&quot;,</span>
+<span class="fc" id="L197">                    userIds.size(), itemIds.size(), favorites, flows);</span>
+<span class="fc" id="L198">            return itemIds.size();</span>
+<span class="nc" id="L199">        } catch (SQLException | IOException e) {</span>
+<span class="nc" id="L200">            rollbackQuietly(connection);</span>
+<span class="nc" id="L201">            throw new DataAccessException(&quot;初始化演示数据失败&quot;, e);</span>
+        } finally {
+<span class="fc" id="L203">            restoreAutoCommit(connection, autoCommit);</span>
+        }
+    }
+
+    /** 命令行入口：为当前工作目录下的 campus_recycle.db 补齐演示数据。 */
+    public static void main(String[] args) {
+        try {
+<span class="nc" id="L210">            DatabaseInitializer.initSchema();</span>
+<span class="nc" id="L211">            DatabaseInitializer.seed();</span>
+<span class="nc" id="L212">            System.out.println(&quot;演示数据写入完成，物品总数：&quot;</span>
+<span class="nc" id="L213">                    + count(DBManager.getInstance().getConnection(), &quot;SELECT COUNT(*) FROM item&quot;));</span>
+        } finally {
+<span class="nc" id="L215">            DBManager.getInstance().close();</span>
+        }
+<span class="nc" id="L217">    }</span>
+
+    private static Map&lt;String, Integer&gt; insertUsers(Connection connection) throws SQLException {
+<span class="fc" id="L220">        Map&lt;String, Integer&gt; ids = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        for (DemoUser user : USERS) {</span>
+<span class="fc" id="L222">            Integer existing = findUserId(connection, user.username());</span>
+<span class="pc bpc" id="L223" title="1 of 2 branches missed.">            if (existing != null) {</span>
+<span class="nc" id="L224">                ids.put(user.username(), existing);</span>
+<span class="nc" id="L225">                continue;</span>
+            }
+<span class="fc" id="L227">            String salt = PasswordUtil.generateSalt();</span>
+<span class="fc" id="L228">            String hash = PasswordUtil.hash(DEMO_PASSWORD, salt);</span>
+<span class="fc" id="L229">            try (PreparedStatement ps = connection.prepareStatement(</span>
+                    &quot;INSERT INTO user (username, password_hash, salt, role, credit_score, &quot;
+                            + &quot;nickname, email, created_at) VALUES (?, ?, ?, 'STUDENT', ?, ?, ?, ?)&quot;,
+                    Statement.RETURN_GENERATED_KEYS)) {
+<span class="fc" id="L233">                ps.setString(1, user.username());</span>
+<span class="fc" id="L234">                ps.setString(2, hash);</span>
+<span class="fc" id="L235">                ps.setString(3, salt);</span>
+<span class="fc" id="L236">                ps.setInt(4, user.creditScore());</span>
+<span class="fc" id="L237">                ps.setString(5, user.nickname());</span>
+<span class="fc" id="L238">                ps.setString(6, user.email());</span>
+<span class="fc" id="L239">                ps.setString(7, SEED_TIME);</span>
+<span class="fc" id="L240">                ps.executeUpdate();</span>
+<span class="fc" id="L241">                ids.put(user.username(), generatedKey(ps));</span>
+            }
+<span class="fc" id="L243">        }</span>
+<span class="fc" id="L244">        return ids;</span>
+    }
+
+    private static Integer findUserId(Connection connection, String username) throws SQLException {
+<span class="fc" id="L248">        try (PreparedStatement ps = connection.prepareStatement(</span>
+                &quot;SELECT id FROM user WHERE username = ?&quot;)) {
+<span class="fc" id="L250">            ps.setString(1, username);</span>
+<span class="fc" id="L251">            try (ResultSet rs = ps.executeQuery()) {</span>
+<span class="pc bpc" id="L252" title="1 of 2 branches missed.">                return rs.next() ? rs.getInt(1) : null;</span>
+            }
+        }
+    }
+
+    private static Map&lt;String, Integer&gt; loadCategoryIds(Connection connection) throws SQLException {
+<span class="fc" id="L258">        Map&lt;String, Integer&gt; ids = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L259">        try (PreparedStatement ps = connection.prepareStatement(</span>
+                &quot;SELECT id, name FROM category&quot;);
+<span class="fc" id="L261">             ResultSet rs = ps.executeQuery()) {</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">            while (rs.next()) {</span>
+<span class="fc" id="L263">                ids.put(rs.getString(&quot;name&quot;), rs.getInt(&quot;id&quot;));</span>
+            }
+        }
+<span class="fc" id="L266">        return ids;</span>
+    }
+
+    private static Map&lt;String, Integer&gt; insertItems(Connection connection,
+                                                    Map&lt;String, Integer&gt; userIds,
+                                                    Map&lt;String, Integer&gt; categoryIds)
+            throws SQLException, IOException {
+<span class="fc" id="L273">        Map&lt;String, Integer&gt; ids = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        for (DemoItem item : ITEMS) {</span>
+<span class="fc" id="L275">            Integer sellerId = userIds.get(item.seller());</span>
+<span class="fc" id="L276">            Integer categoryId = categoryIds.get(item.category());</span>
+<span class="pc bpc" id="L277" title="2 of 4 branches missed.">            if (sellerId == null || categoryId == null) {</span>
+<span class="nc" id="L278">                throw new DataAccessException(&quot;演示资料来源无效: &quot; + item.slug(), null);</span>
+            }
+            int itemId;
+<span class="fc" id="L281">            try (PreparedStatement ps = connection.prepareStatement(</span>
+                    &quot;INSERT INTO item (seller_id, category_id, name, description, price, status, &quot;
+                            + &quot;tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)&quot;,
+                    Statement.RETURN_GENERATED_KEYS)) {
+<span class="fc" id="L285">                ps.setInt(1, sellerId);</span>
+<span class="fc" id="L286">                ps.setInt(2, categoryId);</span>
+<span class="fc" id="L287">                ps.setString(3, item.name());</span>
+<span class="fc" id="L288">                ps.setString(4, item.description());</span>
+<span class="fc" id="L289">                ps.setDouble(5, item.price());</span>
+<span class="fc" id="L290">                ps.setString(6, item.status());</span>
+<span class="fc" id="L291">                ps.setString(7, item.tags());</span>
+<span class="fc" id="L292">                ps.setString(8, item.createdAt());</span>
+<span class="fc" id="L293">                ps.setString(9, item.createdAt());</span>
+<span class="fc" id="L294">                ps.executeUpdate();</span>
+<span class="fc" id="L295">                itemId = generatedKey(ps);</span>
+            }
+<span class="fc" id="L297">            insertImage(connection, itemId, item.image());</span>
+<span class="fc" id="L298">            ids.put(item.slug(), itemId);</span>
+<span class="fc" id="L299">        }</span>
+<span class="fc" id="L300">        return ids;</span>
+    }
+
+    private static void insertImage(Connection connection, int itemId, String resourceName)
+            throws SQLException, IOException {
+        byte[] data;
+<span class="fc" id="L306">        try (InputStream input = DemoDataSeeder.class.getResourceAsStream(IMAGE_DIR + resourceName)) {</span>
+<span class="pc bpc" id="L307" title="1 of 2 branches missed.">            if (input == null) {</span>
+<span class="nc" id="L308">                throw new IOException(&quot;缺少演示图片资源: &quot; + IMAGE_DIR + resourceName);</span>
+            }
+<span class="fc" id="L310">            data = input.readAllBytes();</span>
+        }
+<span class="fc" id="L312">        try (PreparedStatement ps = connection.prepareStatement(</span>
+                &quot;INSERT OR REPLACE INTO item_image (item_id, content_type, data, updated_at) &quot;
+                        + &quot;VALUES (?, 'image/jpeg', ?, datetime('now', 'localtime'))&quot;)) {
+<span class="fc" id="L315">            ps.setInt(1, itemId);</span>
+<span class="fc" id="L316">            ps.setBytes(2, data);</span>
+<span class="fc" id="L317">            ps.executeUpdate();</span>
+        }
+<span class="fc" id="L319">    }</span>
+
+    private static int insertFavorites(Connection connection,
+                                       Map&lt;String, Integer&gt; userIds,
+                                       Map&lt;String, Integer&gt; itemIds) throws SQLException {
+<span class="fc" id="L324">        int count = 0;</span>
+<span class="fc" id="L325">        try (PreparedStatement ps = connection.prepareStatement(</span>
+                &quot;INSERT OR IGNORE INTO favorite (user_id, item_id, created_at) VALUES (?, ?, ?)&quot;)) {
+<span class="fc bfc" id="L327" title="All 2 branches covered.">            for (String[] favorite : FAVORITES) {</span>
+<span class="fc" id="L328">                ps.setInt(1, userIds.get(favorite[0]));</span>
+<span class="fc" id="L329">                ps.setInt(2, itemIds.get(favorite[1]));</span>
+<span class="fc" id="L330">                ps.setString(3, &quot;2026-11-27 21:00:00&quot;);</span>
+<span class="fc" id="L331">                count += ps.executeUpdate();</span>
+<span class="fc" id="L332">            }</span>
+        }
+<span class="fc" id="L334">        return count;</span>
+    }
+
+    private static int insertFlows(Connection connection,
+                                   Map&lt;String, Integer&gt; userIds,
+                                   Map&lt;String, Integer&gt; itemIds) throws SQLException {
+<span class="fc" id="L340">        int count = 0;</span>
+<span class="fc bfc" id="L341" title="All 2 branches covered.">        for (DemoFlow flow : FLOWS) {</span>
+            int flowId;
+<span class="fc" id="L343">            try (PreparedStatement ps = connection.prepareStatement(</span>
+                    &quot;INSERT INTO flow_record (item_id, buyer_id, seller_id, status, created_at, &quot;
+                            + &quot;completed_at) VALUES (?, ?, ?, ?, ?, ?)&quot;,
+                    Statement.RETURN_GENERATED_KEYS)) {
+<span class="fc" id="L347">                ps.setInt(1, itemIds.get(flow.itemSlug()));</span>
+<span class="fc" id="L348">                ps.setInt(2, userIds.get(flow.buyer()));</span>
+<span class="fc" id="L349">                ps.setInt(3, userIds.get(flow.seller()));</span>
+<span class="fc" id="L350">                ps.setString(4, flow.status());</span>
+<span class="fc" id="L351">                ps.setString(5, flow.createdAt());</span>
+<span class="fc" id="L352">                ps.setString(6, flow.completedAt());</span>
+<span class="fc" id="L353">                ps.executeUpdate();</span>
+<span class="fc" id="L354">                flowId = generatedKey(ps);</span>
+            }
+<span class="fc" id="L356">            count++;</span>
+<span class="fc bfc" id="L357" title="All 2 branches covered.">            if (&quot;COMPLETED&quot;.equals(flow.status())) {</span>
+<span class="fc" id="L358">                insertReview(connection, flowId, userIds.get(flow.buyer()),</span>
+<span class="fc" id="L359">                        userIds.get(flow.seller()), flow.buyerRating(), flow.buyerComment(),</span>
+<span class="fc" id="L360">                        flow.completedAt());</span>
+<span class="fc" id="L361">                insertReview(connection, flowId, userIds.get(flow.seller()),</span>
+<span class="fc" id="L362">                        userIds.get(flow.buyer()), flow.sellerRating(), flow.sellerComment(),</span>
+<span class="fc" id="L363">                        flow.completedAt());</span>
+            }
+<span class="fc" id="L365">        }</span>
+<span class="fc" id="L366">        return count;</span>
+    }
+
+    private static void insertReview(Connection connection, int flowId, int reviewerId,
+                                     int revieweeId, int rating, String comment, String time)
+            throws SQLException {
+<span class="fc" id="L372">        try (PreparedStatement ps = connection.prepareStatement(</span>
+                &quot;INSERT INTO review (flow_record_id, reviewer_id, reviewee_id, rating, comment, &quot;
+                        + &quot;created_at) VALUES (?, ?, ?, ?, ?, ?)&quot;)) {
+<span class="fc" id="L375">            ps.setInt(1, flowId);</span>
+<span class="fc" id="L376">            ps.setInt(2, reviewerId);</span>
+<span class="fc" id="L377">            ps.setInt(3, revieweeId);</span>
+<span class="fc" id="L378">            ps.setInt(4, rating);</span>
+<span class="fc" id="L379">            ps.setString(5, comment);</span>
+<span class="fc" id="L380">            ps.setString(6, time);</span>
+<span class="fc" id="L381">            ps.executeUpdate();</span>
+        }
+<span class="fc" id="L383">    }</span>
+
+    private static int generatedKey(PreparedStatement ps) throws SQLException {
+<span class="fc" id="L386">        try (ResultSet keys = ps.getGeneratedKeys()) {</span>
+<span class="pc bpc" id="L387" title="1 of 2 branches missed.">            return keys.next() ? keys.getInt(1) : -1;</span>
+        }
+    }
+
+    private static int count(Connection connection, String sql) {
+<span class="fc" id="L392">        try (PreparedStatement ps = connection.prepareStatement(sql);</span>
+<span class="fc" id="L393">             ResultSet rs = ps.executeQuery()) {</span>
+<span class="pc bpc" id="L394" title="1 of 2 branches missed.">            return rs.next() ? rs.getInt(1) : 0;</span>
+<span class="nc" id="L395">        } catch (SQLException e) {</span>
+<span class="nc" id="L396">            throw new DataAccessException(&quot;统计演示数据失败: &quot; + sql, e);</span>
+        }
+    }
+
+    private static void rollbackQuietly(Connection connection) {
+        try {
+<span class="nc" id="L402">            connection.rollback();</span>
+<span class="nc" id="L403">        } catch (SQLException e) {</span>
+<span class="nc" id="L404">            log.warn(&quot;回滚演示数据失败&quot;, e);</span>
+<span class="nc" id="L405">        }</span>
+<span class="nc" id="L406">    }</span>
+
+    private static void restoreAutoCommit(Connection connection, boolean autoCommit) {
+        try {
+<span class="fc" id="L410">            connection.setAutoCommit(autoCommit);</span>
+<span class="nc" id="L411">        } catch (SQLException e) {</span>
+<span class="nc" id="L412">            log.warn(&quot;恢复自动提交失败&quot;, e);</span>
+<span class="fc" id="L413">        }</span>
+<span class="fc" id="L414">    }</span>
+
+<span class="fc" id="L416">    private record DemoUser(String username, String nickname, String email, int creditScore) {</span>
+    }
+
+<span class="fc" id="L419">    private record DemoItem(String slug, String image, String seller, String category, String name,</span>
+                            String description, double price, String status, String tags,
+                            String createdAt) {
+    }
+
+<span class="fc" id="L424">    private record DemoFlow(String itemSlug, String buyer, String seller, String status,</span>
+                            String createdAt, String completedAt,
+                            int buyerRating, String buyerComment,
+                            int sellerRating, String sellerComment) {
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

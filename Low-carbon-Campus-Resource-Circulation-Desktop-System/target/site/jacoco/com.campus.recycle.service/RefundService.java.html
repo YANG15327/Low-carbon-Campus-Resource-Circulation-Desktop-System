@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RefundService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.service</a> &gt; <span class="el_source">RefundService.java</span></div><h1>RefundService.java</h1><pre class="source lang-java linenums">package com.campus.recycle.service;
+
+import com.campus.recycle.dao.FlowRecordDao;
+import com.campus.recycle.dao.ItemDao;
+import com.campus.recycle.dao.RefundDao;
+import com.campus.recycle.exception.NotFoundException;
+import com.campus.recycle.exception.PermissionDeniedException;
+import com.campus.recycle.exception.ValidationException;
+import com.campus.recycle.model.FlowRecord;
+import com.campus.recycle.model.FlowStatus;
+import com.campus.recycle.model.ItemStatus;
+import com.campus.recycle.model.Refund;
+import com.campus.recycle.util.TransactionTemplate;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 售后业务逻辑：购买完成后 7 天内支持无理由退货退款。
+ *
+ * &lt;p&gt;退货后物品恢复为在售状态，交易记录保留并标记为已退货；退货是买家正当权利，
+ * 不扣减信用分，但退货后该笔交易不可再评价。&lt;/p&gt;
+ */
+public class RefundService {
+
+    /** 无理由退货窗口期（天）。 */
+    public static final int REFUND_WINDOW_DAYS = 7;
+
+    private final RefundDao refundDao;
+    private final FlowRecordDao flowRecordDao;
+    private final ItemDao itemDao;
+
+<span class="fc" id="L36">    public RefundService(RefundDao refundDao, FlowRecordDao flowRecordDao, ItemDao itemDao) {</span>
+<span class="fc" id="L37">        this.refundDao = refundDao;</span>
+<span class="fc" id="L38">        this.flowRecordDao = flowRecordDao;</span>
+<span class="fc" id="L39">        this.itemDao = itemDao;</span>
+<span class="fc" id="L40">    }</span>
+
+    /**
+     * 买家申请退货退款：仅本人、已完成的交易、且完成时间在 7 天内可申请，每笔交易仅一次。
+     */
+    public Refund request(int flowId, int buyerId, String reason) {
+<span class="pc bpc" id="L46" title="2 of 4 branches missed.">        if (reason != null &amp;&amp; reason.length() &gt; 500) {</span>
+<span class="nc" id="L47">            throw new ValidationException(&quot;退货原因不能超过 500 个字符&quot;);</span>
+        }
+<span class="fc" id="L49">        return TransactionTemplate.execute(() -&gt; {</span>
+<span class="fc" id="L50">            FlowRecord flow = flowRecordDao.findById(flowId)</span>
+<span class="pc" id="L51">                    .orElseThrow(() -&gt; new NotFoundException(&quot;流转记录不存在: id=&quot; + flowId));</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">            if (flow.getBuyerId() != buyerId) {</span>
+<span class="fc" id="L53">                throw new PermissionDeniedException(&quot;只有买家可以申请退货&quot;);</span>
+            }
+<span class="fc bfc" id="L55" title="All 2 branches covered.">            if (flow.getStatus() != FlowStatus.COMPLETED) {</span>
+<span class="fc" id="L56">                throw new ValidationException(&quot;只有已完成的交易可以申请退货&quot;);</span>
+            }
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            if (refundDao.findByFlow(flowId).isPresent()) {</span>
+<span class="fc" id="L59">                throw new ValidationException(&quot;该交易已申请过退货&quot;);</span>
+            }
+<span class="fc bfc" id="L61" title="All 2 branches covered.">            if (!isWithinWindow(flow)) {</span>
+<span class="fc" id="L62">                throw new ValidationException(&quot;已超过 &quot; + REFUND_WINDOW_DAYS + &quot; 天无理由退货期限&quot;);</span>
+            }
+
+<span class="fc" id="L65">            int id = refundDao.insert(new Refund(null, flowId, buyerId, normalize(reason), null));</span>
+<span class="fc" id="L66">            itemDao.findById(flow.getItemId())</span>
+<span class="pc bpc" id="L67" title="1 of 2 branches missed.">                    .filter(item -&gt; item.getStatus() == ItemStatus.SOLD)</span>
+<span class="fc" id="L68">                    .ifPresent(item -&gt; itemDao.updateStatus(item.getId(), ItemStatus.AVAILABLE));</span>
+<span class="fc" id="L69">            return refundDao.findById(id)</span>
+<span class="pc" id="L70">                    .orElseThrow(() -&gt; new NotFoundException(&quot;退货记录创建失败&quot;));</span>
+        });
+    }
+
+    /** 批量查询多条流转记录的退货记录，按流转记录 ID 索引。 */
+    public Map&lt;Integer, Refund&gt; findByFlows(Collection&lt;Integer&gt; flowIds) {
+<span class="fc" id="L76">        Map&lt;Integer, Refund&gt; refunds = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (Refund refund : refundDao.findByFlowIds(flowIds)) {</span>
+<span class="fc" id="L78">            refunds.put(refund.getFlowRecordId(), refund);</span>
+<span class="fc" id="L79">        }</span>
+<span class="fc" id="L80">        return refunds;</span>
+    }
+
+    public Optional&lt;Refund&gt; findByFlow(int flowId) {
+<span class="fc" id="L84">        return refundDao.findByFlow(flowId);</span>
+    }
+
+    public boolean isRefunded(int flowId) {
+<span class="fc" id="L88">        return refundDao.findByFlow(flowId).isPresent();</span>
+    }
+
+    /** 是否处于可无理由退货窗口期内（已完成且未退货）。 */
+    public boolean isRefundable(FlowRecord flow) {
+<span class="pc bpc" id="L93" title="2 of 4 branches missed.">        return isWithinWindow(flow) &amp;&amp; refundDao.findByFlow(flow.getId()).isEmpty();</span>
+    }
+
+    /** 是否处于退货时间窗口内（只判断时间，不查询退货记录）。 */
+    public boolean isWithinWindow(FlowRecord flow) {
+<span class="pc bpc" id="L98" title="1 of 4 branches missed.">        if (flow.getStatus() != FlowStatus.COMPLETED || flow.getCompletedAt() == null) {</span>
+<span class="fc" id="L99">            return false;</span>
+        }
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        return !LocalDateTime.now().isAfter(flow.getCompletedAt().plusDays(REFUND_WINDOW_DAYS));</span>
+    }
+
+    /** 剩余可退货天数（向上取整；0 表示今天截止，负数表示已过期）。 */
+    public long daysLeft(FlowRecord flow) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (flow.getCompletedAt() == null) {</span>
+<span class="fc" id="L107">            return 0;</span>
+        }
+<span class="fc" id="L109">        long secondsLeft = java.time.temporal.ChronoUnit.SECONDS.between(</span>
+<span class="fc" id="L110">                LocalDateTime.now(),</span>
+<span class="fc" id="L111">                flow.getCompletedAt().plusDays(REFUND_WINDOW_DAYS));</span>
+<span class="fc" id="L112">        return (long) Math.ceil(secondsLeft / 86400.0);</span>
+    }
+
+    private static String normalize(String reason) {
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">        return reason == null || reason.isBlank() ? null : reason.trim();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

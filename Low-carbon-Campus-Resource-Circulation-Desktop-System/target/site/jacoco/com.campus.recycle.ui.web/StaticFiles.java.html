@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StaticFiles.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web</a> &gt; <span class="el_source">StaticFiles.java</span></div><h1>StaticFiles.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
+
+/**
+ * 静态资源处理器：把 {@code /} 映射到首页，把 {@code /ui/**} 映射到 classpath
+ * 下的同名资源，并按扩展名设置 Content-Type。
+ */
+public final class StaticFiles {
+
+<span class="fc" id="L14">    private static final Map&lt;String, String&gt; CONTENT_TYPES = Map.ofEntries(</span>
+<span class="fc" id="L15">            Map.entry(&quot;html&quot;, &quot;text/html; charset=UTF-8&quot;),</span>
+<span class="fc" id="L16">            Map.entry(&quot;css&quot;, &quot;text/css; charset=UTF-8&quot;),</span>
+<span class="fc" id="L17">            Map.entry(&quot;js&quot;, &quot;text/javascript; charset=UTF-8&quot;),</span>
+<span class="fc" id="L18">            Map.entry(&quot;mjs&quot;, &quot;text/javascript; charset=UTF-8&quot;),</span>
+<span class="fc" id="L19">            Map.entry(&quot;json&quot;, &quot;application/json; charset=UTF-8&quot;),</span>
+<span class="fc" id="L20">            Map.entry(&quot;svg&quot;, &quot;image/svg+xml&quot;),</span>
+<span class="fc" id="L21">            Map.entry(&quot;png&quot;, &quot;image/png&quot;),</span>
+<span class="fc" id="L22">            Map.entry(&quot;jpg&quot;, &quot;image/jpeg&quot;),</span>
+<span class="fc" id="L23">            Map.entry(&quot;jpeg&quot;, &quot;image/jpeg&quot;),</span>
+<span class="fc" id="L24">            Map.entry(&quot;webp&quot;, &quot;image/webp&quot;),</span>
+<span class="fc" id="L25">            Map.entry(&quot;gif&quot;, &quot;image/gif&quot;),</span>
+<span class="fc" id="L26">            Map.entry(&quot;ico&quot;, &quot;image/x-icon&quot;));</span>
+
+    private StaticFiles() {
+    }
+
+    /** 处理静态资源请求；不是静态资源路径时返回 false。 */
+    public static boolean handle(ApiContext context) throws IOException {
+<span class="fc" id="L33">        String path = context.path();</span>
+<span class="pc bpc" id="L34" title="2 of 4 branches missed.">        if (!path.equals(&quot;/&quot;) &amp;&amp; !path.startsWith(&quot;/ui/&quot;)) {</span>
+<span class="fc" id="L35">            return false;</span>
+        }
+<span class="nc bnc" id="L37" title="All 2 branches missed.">        String resource = path.equals(&quot;/&quot;) ? &quot;/ui/index.html&quot; : path;</span>
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        if (resource.contains(&quot;..&quot;)) {</span>
+<span class="nc" id="L39">            context.error(404, &quot;页面不存在&quot;);</span>
+<span class="nc" id="L40">            return true;</span>
+        }
+<span class="nc" id="L42">        try (InputStream input = StaticFiles.class.getResourceAsStream(resource)) {</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">            if (input == null) {</span>
+<span class="nc" id="L44">                context.error(404, &quot;页面不存在&quot;);</span>
+<span class="nc" id="L45">                return true;</span>
+            }
+<span class="nc" id="L47">            byte[] body = input.readAllBytes();</span>
+<span class="nc" id="L48">            context.setHeader(&quot;Cache-Control&quot;, &quot;no-cache&quot;);</span>
+<span class="nc" id="L49">            context.bytes(200, contentType(resource), body);</span>
+<span class="nc" id="L50">            return true;</span>
+<span class="nc bnc" id="L51" title="All 2 branches missed.">        } catch (FileNotFoundException e) {</span>
+<span class="nc" id="L52">            context.error(404, &quot;页面不存在&quot;);</span>
+<span class="nc" id="L53">            return true;</span>
+        }
+    }
+
+    private static String contentType(String resource) {
+<span class="nc" id="L58">        int dot = resource.lastIndexOf('.');</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">        String extension = dot &lt; 0 ? &quot;&quot; : resource.substring(dot + 1).toLowerCase();</span>
+<span class="nc" id="L60">        return CONTENT_TYPES.getOrDefault(extension, &quot;application/octet-stream&quot;);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

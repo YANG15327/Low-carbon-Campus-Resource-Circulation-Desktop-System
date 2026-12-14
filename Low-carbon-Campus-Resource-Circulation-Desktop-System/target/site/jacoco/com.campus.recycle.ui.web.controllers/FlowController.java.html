@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FlowController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web.controllers</a> &gt; <span class="el_source">FlowController.java</span></div><h1>FlowController.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web.controllers;
+
+import com.campus.recycle.model.FlowRecord;
+import com.campus.recycle.model.Review;
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.AppServices;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.Json;
+import com.campus.recycle.ui.web.JsonViews;
+
+/** 交易流转接口：预订、购买、取消、退货与互评。 */
+public final class FlowController {
+
+    private final AppServices services;
+
+<span class="fc" id="L17">    public FlowController(ApiRouter router, AppServices services) {</span>
+<span class="fc" id="L18">        this.services = services;</span>
+<span class="fc" id="L19">        router.get(&quot;/api/flows/mine&quot;, this::mine);</span>
+<span class="fc" id="L20">        router.post(&quot;/api/items/{id}/reserve&quot;, this::reserve);</span>
+<span class="fc" id="L21">        router.post(&quot;/api/items/{id}/purchase&quot;, this::purchase);</span>
+<span class="fc" id="L22">        router.post(&quot;/api/flows/{id}/cancel&quot;, this::cancel);</span>
+<span class="fc" id="L23">        router.post(&quot;/api/flows/{id}/refund&quot;, this::refund);</span>
+<span class="fc" id="L24">        router.post(&quot;/api/flows/{id}/review&quot;, this::review);</span>
+<span class="fc" id="L25">    }</span>
+
+    private void mine(ApiContext context) throws Exception {
+<span class="fc" id="L28">        User user = context.requireUser();</span>
+<span class="fc" id="L29">        JsonViews views = new JsonViews(services, user);</span>
+<span class="fc" id="L30">        context.json(200, views.flows(services.getFlowService().listMine(user.getId())));</span>
+<span class="fc" id="L31">    }</span>
+
+    private void reserve(ApiContext context) throws Exception {
+<span class="fc" id="L34">        User user = context.requireUser();</span>
+<span class="fc" id="L35">        FlowRecord flow = services.getFlowService().reserve(context.pathInt(&quot;id&quot;), user.getId());</span>
+<span class="fc" id="L36">        context.json(200, new JsonViews(services, user).flow(flow));</span>
+<span class="fc" id="L37">    }</span>
+
+    private void purchase(ApiContext context) throws Exception {
+<span class="fc" id="L40">        User user = context.requireUser();</span>
+<span class="fc" id="L41">        FlowRecord flow = services.getFlowService().purchase(context.pathInt(&quot;id&quot;), user.getId());</span>
+<span class="fc" id="L42">        context.json(200, new JsonViews(services, user).flow(flow));</span>
+<span class="fc" id="L43">    }</span>
+
+    private void cancel(ApiContext context) throws Exception {
+<span class="nc" id="L46">        User user = context.requireUser();</span>
+<span class="nc" id="L47">        services.getFlowService().cancel(context.pathInt(&quot;id&quot;), user.getId());</span>
+<span class="nc" id="L48">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="nc" id="L49">    }</span>
+
+    private void refund(ApiContext context) throws Exception {
+<span class="fc" id="L52">        User user = context.requireUser();</span>
+<span class="fc" id="L53">        services.getRefundService().request(context.pathInt(&quot;id&quot;), user.getId(),</span>
+<span class="fc" id="L54">                context.form(&quot;reason&quot;));</span>
+<span class="fc" id="L55">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="fc" id="L56">    }</span>
+
+    private void review(ApiContext context) throws Exception {
+<span class="fc" id="L59">        User user = context.requireUser();</span>
+        int rating;
+        try {
+<span class="fc" id="L62">            rating = Integer.parseInt(context.form(&quot;rating&quot;, &quot;0&quot;));</span>
+<span class="nc" id="L63">        } catch (NumberFormatException e) {</span>
+<span class="nc" id="L64">            throw new IllegalArgumentException(&quot;评分必须为 1-5 星&quot;);</span>
+<span class="fc" id="L65">        }</span>
+<span class="fc" id="L66">        Review review = services.getReviewService().submit(</span>
+<span class="fc" id="L67">                context.pathInt(&quot;id&quot;), user.getId(), rating, context.form(&quot;comment&quot;));</span>
+<span class="fc" id="L68">        context.json(200, new JsonViews(services, user).review(review));</span>
+<span class="fc" id="L69">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

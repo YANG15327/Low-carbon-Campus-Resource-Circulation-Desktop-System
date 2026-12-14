@@ -4,6 +4,8 @@ import com.campus.recycle.model.Refund;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -25,6 +27,17 @@ public class RefundDao extends DaoSupport {
         return queryOptional(
                 "SELECT * FROM refund WHERE flow_record_id = ?",
                 ps -> ps.setInt(1, flowId),
+                this::mapRow);
+    }
+
+    /** 批量查询多条流转记录的退货记录。 */
+    public List<Refund> findByFlowIds(Collection<Integer> flowIds) {
+        if (flowIds == null || flowIds.isEmpty()) {
+            return List.of();
+        }
+        return queryList(
+                "SELECT * FROM refund WHERE flow_record_id IN (" + placeholders(flowIds.size()) + ")",
+                ps -> setInts(ps, flowIds, 1),
                 this::mapRow);
     }
 

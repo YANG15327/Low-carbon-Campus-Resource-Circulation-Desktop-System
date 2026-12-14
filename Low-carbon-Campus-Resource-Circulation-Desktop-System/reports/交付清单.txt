@@ -1,0 +1,49 @@
+循环校园 · Resource Loop —— 迭代 4 交付清单
+================================================
+
+一、代码与构建
+  src/                          Java 17 源码（模型 / DAO / Service / Web 层 / 前端资源）
+  sql/schema.sql                SQLite 建表脚本
+  pom.xml                       Maven 构建（测试、JaCoCo、Shade Fat Jar）
+  target/campus-recycle-1.0.0.jar       构建产物
+  target/site/jacoco/index.html         覆盖率报告
+  campus-recycle-1.0.0-release.zip      可部署压缩包（Jar + 启动脚本）
+
+二、可部署 Jar
+  release/campus-recycle.jar    15.16 MB，java -jar 直接运行
+  release/start.bat             Windows 启动脚本
+  release/start.sh              macOS / Linux 启动脚本
+  release/README.txt            一页式启动说明
+
+三、设计与过程文档（docs/）
+  01-需求规格说明书.md
+  02-系统设计说明书.md
+  03-数据库设计.md
+  04-小组分工.md
+  05-演示数据说明.md
+  06-部署说明.md
+  07-重构报告.md
+  08-测试报告.md
+  screenshots/                  13 张真实界面截图
+  charts/                       覆盖率 / 测试分布 / 性能 / 迭代图表
+
+四、报告与演示（reports/）
+  课程设计报告.docx             完整课程设计报告（20 页，含截图与图表）
+  实验报告一-需求分析与系统设计.docx
+  实验报告二-数据层与核心业务.docx
+  实验报告三-完整业务闭环与工作台.docx
+  实验报告四-重构测试与交付.docx
+  测试报告.docx                 128 个测试、覆盖率、缺陷、性能
+  部署说明.docx                 环境、启动、备份、排障
+  小组演示.pptx                 15 页答辩 PPT
+  软件运行演示.mp4              约 88 秒软件操作演示视频（1280×720）
+
+五、验证结果
+  自动化测试：128 个，全部通过
+  覆盖率：行 87.5%（2021/2309），分支 67.2%（522/777）
+  Fat Jar：15.16 MB，冷启动 1.23 秒
+  接口：物品列表平均 11.88 ms，分类列表平均 9.68 ms
+
+六、演示账号
+  管理员：admin / admin123
+  学生：  linxiaoyu / campus2026（其余学生账号见 docs/05）

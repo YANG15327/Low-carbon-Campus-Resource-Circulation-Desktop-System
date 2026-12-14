@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -59,8 +61,7 @@ class ReviewServiceTest extends TestDatabaseSupport {
     }
 
     @Test
-    void highRatingRewardsRevieweeWithCapAt100() {
-        Review review = reviewService.submit(completedFlowId, buyerId, 4, "还不错");
+    void highRatingRewardsRevieweeWithCapAt100() {        Review review = reviewService.submit(completedFlowId, buyerId, 4, "还不错");
 
         assertEquals(sellerId, review.getRevieweeId());
         assertEquals(4, review.getRating());
@@ -144,5 +145,21 @@ class ReviewServiceTest extends TestDatabaseSupport {
     @Test
     void hasReviewedIsFalseBeforeReviewing() {
         assertFalse(reviewService.hasReviewed(completedFlowId, buyerId));
+    }
+
+    @Test
+    void batchQueriesGroupReviewsAndReportReviewedFlows() {
+        reviewService.submit(completedFlowId, buyerId, 5, "很好");
+
+        Map<Integer, List<Review>> grouped = reviewService.listForFlows(
+                List.of(completedFlowId, pendingFlowId));
+        assertEquals(1, grouped.get(completedFlowId).size());
+        assertFalse(grouped.containsKey(pendingFlowId));
+
+        Set<Integer> reviewed = reviewService.reviewedFlowIds(
+                buyerId, List.of(completedFlowId, pendingFlowId));
+        assertEquals(Set.of(completedFlowId), reviewed);
+        assertTrue(reviewService.reviewedFlowIds(otherId,
+                List.of(completedFlowId)).isEmpty());
     }
 }

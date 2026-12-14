@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FavoriteController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web.controllers</a> &gt; <span class="el_source">FavoriteController.java</span></div><h1>FavoriteController.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web.controllers;
+
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.AppServices;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.Json;
+import com.campus.recycle.ui.web.JsonViews;
+
+/** 收藏接口：我的收藏列表与收藏 / 取消收藏。 */
+public final class FavoriteController {
+
+    private final AppServices services;
+
+<span class="fc" id="L15">    public FavoriteController(ApiRouter router, AppServices services) {</span>
+<span class="fc" id="L16">        this.services = services;</span>
+<span class="fc" id="L17">        router.get(&quot;/api/favorites&quot;, this::list);</span>
+<span class="fc" id="L18">        router.post(&quot;/api/items/{id}/favorite&quot;, context -&gt; toggle(context, true));</span>
+<span class="fc" id="L19">        router.delete(&quot;/api/items/{id}/favorite&quot;, context -&gt; toggle(context, false));</span>
+<span class="fc" id="L20">    }</span>
+
+    private void list(ApiContext context) throws Exception {
+<span class="fc" id="L23">        User user = context.requireUser();</span>
+<span class="fc" id="L24">        JsonViews views = new JsonViews(services, user);</span>
+<span class="fc" id="L25">        context.json(200, views.items(services.getFavoriteService().list(user.getId())));</span>
+<span class="fc" id="L26">    }</span>
+
+    private void toggle(ApiContext context, boolean favorite) throws Exception {
+<span class="fc" id="L29">        User user = context.requireUser();</span>
+<span class="fc" id="L30">        int itemId = context.pathInt(&quot;id&quot;);</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (favorite) {</span>
+<span class="fc" id="L32">            services.getFavoriteService().add(user.getId(), itemId);</span>
+        } else {
+<span class="fc" id="L34">            services.getFavoriteService().remove(user.getId(), itemId);</span>
+        }
+<span class="fc" id="L36">        context.json(200, Json.obj().put(&quot;ok&quot;, true).put(&quot;favorited&quot;, favorite));</span>
+<span class="fc" id="L37">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

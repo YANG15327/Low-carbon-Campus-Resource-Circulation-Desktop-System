@@ -10,6 +10,7 @@ import com.campus.recycle.model.FlowRecord;
 import com.campus.recycle.model.FlowStatus;
 import com.campus.recycle.model.Item;
 import com.campus.recycle.model.ItemStatus;
+import com.campus.recycle.util.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,69 +39,77 @@ public class FlowService {
 
     /** 预订物品：生成待处理流转记录，物品状态置为已预订。 */
     public FlowRecord reserve(int itemId, int buyerId) {
-        Item item = requireItem(itemId);
-        requireUser(buyerId);
-        creditService.requireTradeCredit(buyerId);
-        requireNotSeller(item, buyerId);
-        if (item.getStatus() != ItemStatus.AVAILABLE) {
-            throw new ValidationException("该物品当前不可预订");
-        }
-        if (flowRecordDao.findPendingByItem(itemId).isPresent()) {
-            throw new ValidationException("该物品已有待处理的预订");
-        }
+        return TransactionTemplate.execute(() -> {
+            Item item = requireItem(itemId);
+            requireUser(buyerId);
+            creditService.requireTradeCredit(buyerId);
+            requireNotSeller(item, buyerId);
+            if (item.getStatus() != ItemStatus.AVAILABLE) {
+                throw new ValidationException("该物品当前不可预订");
+            }
+            if (flowRecordDao.findPendingByItem(itemId).isPresent()) {
+                throw new ValidationException("该物品已有待处理的预订");
+            }
 
-        int id = flowRecordDao.insert(new FlowRecord(null, itemId, buyerId, item.getSellerId(),
-                FlowStatus.PENDING, null, null));
-        itemDao.updateStatus(itemId, ItemStatus.RESERVED);
-        return flowRecordDao.findById(id).orElseThrow(() -> new NotFoundException("流转记录创建失败"));
+            int id = flowRecordDao.insert(new FlowRecord(null, itemId, buyerId, item.getSellerId(),
+                    FlowStatus.PENDING, null, null));
+            itemDao.updateStatus(itemId, ItemStatus.RESERVED);
+            return flowRecordDao.findById(id)
+                    .orElseThrow(() -> new NotFoundException("流转记录创建失败"));
+        });
     }
 
     /** 购买物品：直接成交，或完成本人已有的预订。 */
     public FlowRecord purchase(int itemId, int buyerId) {
-        Item item = requireItem(itemId);
-        requireUser(buyerId);
-        creditService.requireTradeCredit(buyerId);
-        requireNotSeller(item, buyerId);
-        if (item.getStatus() == ItemStatus.SOLD) {
-            throw new ValidationException("该物品已售出");
-        }
-        if (item.getStatus() == ItemStatus.REMOVED) {
-            throw new ValidationException("该物品已下架");
-        }
+        return TransactionTemplate.execute(() -> {
+            Item item = requireItem(itemId);
+            requireUser(buyerId);
+            creditService.requireTradeCredit(buyerId);
+            requireNotSeller(item, buyerId);
+            if (item.getStatus() == ItemStatus.SOLD) {
+                throw new ValidationException("该物品已售出");
+            }
+            if (item.getStatus() == ItemStatus.REMOVED) {
+                throw new ValidationException("该物品已下架");
+            }
 
-        if (item.getStatus() == ItemStatus.RESERVED) {
-            FlowRecord pending = flowRecordDao.findPendingByItem(itemId)
-                    .filter(record -> record.getBuyerId() == buyerId)
-                    .orElseThrow(() -> new ValidationException("该物品已被其他同学预订"));
-            flowRecordDao.markCompleted(pending.getId());
+            if (item.getStatus() == ItemStatus.RESERVED) {
+                FlowRecord pending = flowRecordDao.findPendingByItem(itemId)
+                        .filter(record -> record.getBuyerId() == buyerId)
+                        .orElseThrow(() -> new ValidationException("该物品已被其他同学预订"));
+                flowRecordDao.markCompleted(pending.getId());
+                itemDao.updateStatus(itemId, ItemStatus.SOLD);
+                rewardCompletedTrade(pending.getBuyerId(), pending.getSellerId());
+                return flowRecordDao.findById(pending.getId()).orElseThrow();
+            }
+
+            int id = flowRecordDao.insert(new FlowRecord(null, itemId, buyerId, item.getSellerId(),
+                    FlowStatus.COMPLETED, null, LocalDateTime.now()));
             itemDao.updateStatus(itemId, ItemStatus.SOLD);
-            rewardCompletedTrade(pending.getBuyerId(), pending.getSellerId());
-            return flowRecordDao.findById(pending.getId()).orElseThrow();
-        }
-
-        int id = flowRecordDao.insert(new FlowRecord(null, itemId, buyerId, item.getSellerId(),
-                FlowStatus.COMPLETED, null, LocalDateTime.now()));
-        itemDao.updateStatus(itemId, ItemStatus.SOLD);
-        rewardCompletedTrade(buyerId, item.getSellerId());
-        return flowRecordDao.findById(id).orElseThrow(() -> new NotFoundException("流转记录创建失败"));
+            rewardCompletedTrade(buyerId, item.getSellerId());
+            return flowRecordDao.findById(id)
+                    .orElseThrow(() -> new NotFoundException("流转记录创建失败"));
+        });
     }
 
     /** 取消待处理的预订，物品恢复为在售；取消方按爽约扣分。 */
     public void cancel(int flowId, int operatorId) {
-        FlowRecord record = flowRecordDao.findById(flowId)
-                .orElseThrow(() -> new NotFoundException("流转记录不存在: id=" + flowId));
-        if (record.getBuyerId() != operatorId && record.getSellerId() != operatorId) {
-            throw new PermissionDeniedException("无权操作该流转记录");
-        }
-        if (record.getStatus() != FlowStatus.PENDING) {
-            throw new ValidationException("该流转记录已结束，无法取消");
-        }
+        TransactionTemplate.execute(() -> {
+            FlowRecord record = flowRecordDao.findById(flowId)
+                    .orElseThrow(() -> new NotFoundException("流转记录不存在: id=" + flowId));
+            if (record.getBuyerId() != operatorId && record.getSellerId() != operatorId) {
+                throw new PermissionDeniedException("无权操作该流转记录");
+            }
+            if (record.getStatus() != FlowStatus.PENDING) {
+                throw new ValidationException("该流转记录已结束，无法取消");
+            }
 
-        flowRecordDao.updateStatus(flowId, FlowStatus.CANCELLED);
-        itemDao.findById(record.getItemId())
-                .filter(item -> item.getStatus() == ItemStatus.RESERVED)
-                .ifPresent(item -> itemDao.updateStatus(item.getId(), ItemStatus.AVAILABLE));
-        creditService.applyDelta(operatorId, -CreditService.CANCEL_PENALTY);
+            flowRecordDao.updateStatus(flowId, FlowStatus.CANCELLED);
+            itemDao.findById(record.getItemId())
+                    .filter(item -> item.getStatus() == ItemStatus.RESERVED)
+                    .ifPresent(item -> itemDao.updateStatus(item.getId(), ItemStatus.AVAILABLE));
+            creditService.applyDelta(operatorId, -CreditService.CANCEL_PENALTY);
+        });
     }
 
     private void rewardCompletedTrade(int buyerId, int sellerId) {

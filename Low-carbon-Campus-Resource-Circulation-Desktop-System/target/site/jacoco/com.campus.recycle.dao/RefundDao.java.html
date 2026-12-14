@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RefundDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">RefundDao.java</span></div><h1>RefundDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.Refund;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 退货退款数据访问对象。
+ */
+<span class="fc" id="L14">public class RefundDao extends DaoSupport {</span>
+
+    public int insert(Refund refund) {
+<span class="fc" id="L17">        return insert(</span>
+                &quot;INSERT INTO refund (flow_record_id, buyer_id, reason) VALUES (?, ?, ?)&quot;,
+                ps -&gt; {
+<span class="fc" id="L20">                    ps.setInt(1, refund.getFlowRecordId());</span>
+<span class="fc" id="L21">                    ps.setInt(2, refund.getBuyerId());</span>
+<span class="fc" id="L22">                    setNullableString(ps, 3, refund.getReason());</span>
+<span class="fc" id="L23">                });</span>
+    }
+
+    public Optional&lt;Refund&gt; findByFlow(int flowId) {
+<span class="fc" id="L27">        return queryOptional(</span>
+                &quot;SELECT * FROM refund WHERE flow_record_id = ?&quot;,
+<span class="fc" id="L29">                ps -&gt; ps.setInt(1, flowId),</span>
+                this::mapRow);
+    }
+
+    /** 批量查询多条流转记录的退货记录。 */
+    public List&lt;Refund&gt; findByFlowIds(Collection&lt;Integer&gt; flowIds) {
+<span class="pc bpc" id="L35" title="2 of 4 branches missed.">        if (flowIds == null || flowIds.isEmpty()) {</span>
+<span class="nc" id="L36">            return List.of();</span>
+        }
+<span class="fc" id="L38">        return queryList(</span>
+<span class="fc" id="L39">                &quot;SELECT * FROM refund WHERE flow_record_id IN (&quot; + placeholders(flowIds.size()) + &quot;)&quot;,</span>
+<span class="fc" id="L40">                ps -&gt; setInts(ps, flowIds, 1),</span>
+                this::mapRow);
+    }
+
+    public Optional&lt;Refund&gt; findById(int id) {
+<span class="fc" id="L45">        return queryOptional(</span>
+                &quot;SELECT * FROM refund WHERE id = ?&quot;,
+<span class="fc" id="L47">                ps -&gt; ps.setInt(1, id),</span>
+                this::mapRow);
+    }
+
+    public int countAll() {
+<span class="nc" id="L52">        return queryOptional(&quot;SELECT COUNT(*) FROM refund&quot;, ps -&gt; {</span>
+<span class="nc" id="L53">        }, rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    private Refund mapRow(ResultSet rs) throws SQLException {
+<span class="fc" id="L57">        return new Refund(</span>
+<span class="fc" id="L58">                rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L59">                rs.getInt(&quot;flow_record_id&quot;),</span>
+<span class="fc" id="L60">                rs.getInt(&quot;buyer_id&quot;),</span>
+<span class="fc" id="L61">                rs.getString(&quot;reason&quot;),</span>
+<span class="fc" id="L62">                parseDateTime(rs.getString(&quot;created_at&quot;)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

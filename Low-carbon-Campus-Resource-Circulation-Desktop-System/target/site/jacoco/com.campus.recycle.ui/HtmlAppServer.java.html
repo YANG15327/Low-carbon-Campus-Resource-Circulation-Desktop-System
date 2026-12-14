@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HtmlAppServer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui</a> &gt; <span class="el_source">HtmlAppServer.java</span></div><h1>HtmlAppServer.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui;
+
+import com.campus.recycle.exception.BusinessException;
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiException;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.SessionStore;
+import com.campus.recycle.ui.web.StaticFiles;
+import com.campus.recycle.ui.web.controllers.AdminController;
+import com.campus.recycle.ui.web.controllers.AuthController;
+import com.campus.recycle.ui.web.controllers.CategoryController;
+import com.campus.recycle.ui.web.controllers.FavoriteController;
+import com.campus.recycle.ui.web.controllers.FlowController;
+import com.campus.recycle.ui.web.controllers.ItemController;
+import com.campus.recycle.ui.web.controllers.ProfileController;
+import com.campus.recycle.ui.web.controllers.StatisticsController;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * 本地工作台 HTTP 服务器。
+ *
+ * &lt;p&gt;迭代 4 重构后只保留服务器生命周期与请求分发：静态资源交给
+ * {@link StaticFiles}，接口由 {@link ApiRouter} 按“方法 + 路径模板”分发到各控制器，
+ * 登录态由 {@link SessionStore} 的 Cookie 会话维护。&lt;/p&gt;
+ */
+final class HtmlAppServer {
+
+<span class="fc" id="L37">    private static final Logger log = LoggerFactory.getLogger(HtmlAppServer.class);</span>
+
+    private final AppServices services;
+<span class="fc" id="L40">    private final SessionStore sessions = new SessionStore();</span>
+<span class="fc" id="L41">    private final ApiRouter router = new ApiRouter();</span>
+    private final HttpServer server;
+    private final ExecutorService executor;
+
+    HtmlAppServer(AppServices services) throws IOException {
+<span class="fc" id="L46">        this(services, 0);</span>
+<span class="fc" id="L47">    }</span>
+
+<span class="fc" id="L49">    HtmlAppServer(AppServices services, int port) throws IOException {</span>
+<span class="fc" id="L50">        this.services = services;</span>
+<span class="fc" id="L51">        this.server = HttpServer.create(new InetSocketAddress(&quot;127.0.0.1&quot;, port), 0);</span>
+        // 单线程执行：SQLite 使用单连接，顺序处理请求可避免事务交叉
+<span class="fc" id="L53">        this.executor = Executors.newSingleThreadExecutor(runnable -&gt; {</span>
+<span class="fc" id="L54">            Thread thread = new Thread(runnable, &quot;campus-recycle-http&quot;);</span>
+<span class="fc" id="L55">            thread.setDaemon(true);</span>
+<span class="fc" id="L56">            return thread;</span>
+        });
+<span class="fc" id="L58">        server.setExecutor(executor);</span>
+<span class="fc" id="L59">        server.createContext(&quot;/&quot;, this::handle);</span>
+<span class="fc" id="L60">        registerControllers();</span>
+<span class="fc" id="L61">    }</span>
+
+    private void registerControllers() {
+<span class="fc" id="L64">        new AuthController(router, services, sessions);</span>
+<span class="fc" id="L65">        new ItemController(router, services);</span>
+<span class="fc" id="L66">        new CategoryController(router, services);</span>
+<span class="fc" id="L67">        new FavoriteController(router, services);</span>
+<span class="fc" id="L68">        new FlowController(router, services);</span>
+<span class="fc" id="L69">        new ProfileController(router, services);</span>
+<span class="fc" id="L70">        new StatisticsController(router, services);</span>
+<span class="fc" id="L71">        new AdminController(router, services);</span>
+<span class="fc" id="L72">    }</span>
+
+    int getPort() {
+<span class="fc" id="L75">        return server.getAddress().getPort();</span>
+    }
+
+    void start() {
+<span class="fc" id="L79">        server.start();</span>
+<span class="fc" id="L80">        Runtime.getRuntime().addShutdownHook(new Thread(() -&gt; server.stop(0)));</span>
+<span class="fc" id="L81">        log.info(&quot;本地工作台已启动: http://127.0.0.1:{}/&quot;, getPort());</span>
+<span class="fc" id="L82">    }</span>
+
+    void stop() {
+<span class="fc" id="L85">        server.stop(0);</span>
+<span class="fc" id="L86">        executor.shutdownNow();</span>
+<span class="fc" id="L87">    }</span>
+
+    private void handle(HttpExchange exchange) {
+<span class="fc" id="L90">        String token = SessionStore.tokenFrom(exchange);</span>
+<span class="fc" id="L91">        User user = null;</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (token != null) {</span>
+<span class="fc" id="L93">            Integer userId = sessions.userId(token);</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">            if (userId != null) {</span>
+<span class="fc" id="L95">                user = services.getUserService().findById(userId).orElse(null);</span>
+            }
+        }
+<span class="fc" id="L98">        ApiContext context = new ApiContext(exchange, services, user, token);</span>
+        try {
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">            if (StaticFiles.handle(context)) {</span>
+<span class="nc" id="L101">                return;</span>
+            }
+<span class="pc bpc" id="L103" title="1 of 2 branches missed.">            if (!router.dispatch(context)) {</span>
+<span class="nc" id="L104">                context.error(404, &quot;接口不存在&quot;);</span>
+            }
+<span class="fc" id="L106">        } catch (ApiException e) {</span>
+<span class="fc" id="L107">            fail(context, e.getStatus(), e.getMessage());</span>
+<span class="fc" id="L108">        } catch (BusinessException | IllegalArgumentException e) {</span>
+<span class="fc" id="L109">            fail(context, 400, e.getMessage());</span>
+<span class="nc" id="L110">        } catch (Exception e) {</span>
+<span class="nc" id="L111">            log.error(&quot;接口处理失败: {} {}&quot;, exchange.getRequestMethod(),</span>
+<span class="nc" id="L112">                    exchange.getRequestURI(), e);</span>
+<span class="nc" id="L113">            fail(context, 500, &quot;服务器内部错误&quot;);</span>
+        } finally {
+<span class="fc" id="L115">            context.close();</span>
+        }
+<span class="fc" id="L117">    }</span>
+
+    private void fail(ApiContext context, int status, String message) {
+<span class="pc bpc" id="L120" title="1 of 2 branches missed.">        if (context.isResponseSent()) {</span>
+<span class="nc" id="L121">            return;</span>
+        }
+        try {
+<span class="fc" id="L124">            context.error(status, message);</span>
+<span class="nc" id="L125">        } catch (IOException e) {</span>
+<span class="nc" id="L126">            log.warn(&quot;写出错误响应失败&quot;, e);</span>
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

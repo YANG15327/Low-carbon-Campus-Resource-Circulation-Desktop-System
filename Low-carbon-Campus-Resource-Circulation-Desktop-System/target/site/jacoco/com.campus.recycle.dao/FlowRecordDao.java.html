@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FlowRecordDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">FlowRecordDao.java</span></div><h1>FlowRecordDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.FlowRecord;
+import com.campus.recycle.model.FlowStatus;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 流转记录数据访问对象。
+ */
+<span class="fc" id="L16">public class FlowRecordDao extends DaoSupport {</span>
+
+<span class="fc" id="L18">    private static final DateTimeFormatter SQL_TIME = DateTimeFormatter.ofPattern(&quot;yyyy-MM-dd HH:mm:ss&quot;);</span>
+
+    public int insert(FlowRecord record) {
+<span class="fc" id="L21">        return insert(</span>
+                &quot;INSERT INTO flow_record (item_id, buyer_id, seller_id, status, completed_at) &quot;
+                        + &quot;VALUES (?, ?, ?, ?, ?)&quot;,
+                ps -&gt; {
+<span class="fc" id="L25">                    ps.setInt(1, record.getItemId());</span>
+<span class="fc" id="L26">                    ps.setInt(2, record.getBuyerId());</span>
+<span class="fc" id="L27">                    ps.setInt(3, record.getSellerId());</span>
+<span class="fc" id="L28">                    ps.setString(4, record.getStatus().name());</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">                    setNullableString(ps, 5, record.getCompletedAt() == null</span>
+<span class="fc" id="L30">                            ? null : SQL_TIME.format(record.getCompletedAt()));</span>
+<span class="fc" id="L31">                });</span>
+    }
+
+    public Optional&lt;FlowRecord&gt; findById(int id) {
+<span class="fc" id="L35">        return queryOptional(</span>
+                &quot;SELECT * FROM flow_record WHERE id = ?&quot;,
+<span class="fc" id="L37">                ps -&gt; ps.setInt(1, id),</span>
+                this::mapRow);
+    }
+
+    /** 某用户作为买家或卖家参与的全部流转记录，按创建时间倒序。 */
+    public List&lt;FlowRecord&gt; findByParticipant(int userId) {
+<span class="fc" id="L43">        return queryList(</span>
+                &quot;SELECT * FROM flow_record WHERE buyer_id = ? OR seller_id = ? ORDER BY created_at DESC&quot;,
+                ps -&gt; {
+<span class="fc" id="L46">                    ps.setInt(1, userId);</span>
+<span class="fc" id="L47">                    ps.setInt(2, userId);</span>
+<span class="fc" id="L48">                },</span>
+                this::mapRow);
+    }
+
+    /** 某物品当前待处理的流转记录（同一物品同时至多一条）。 */
+    public Optional&lt;FlowRecord&gt; findPendingByItem(int itemId) {
+<span class="fc" id="L54">        return queryOptional(</span>
+                &quot;SELECT * FROM flow_record WHERE item_id = ? AND status = 'PENDING' &quot;
+                        + &quot;ORDER BY id DESC LIMIT 1&quot;,
+<span class="fc" id="L57">                ps -&gt; ps.setInt(1, itemId),</span>
+                this::mapRow);
+    }
+
+    public boolean updateStatus(int id, FlowStatus status) {
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE flow_record SET status = ? WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L65">                    ps.setString(1, status.name());</span>
+<span class="fc" id="L66">                    ps.setInt(2, id);</span>
+<span class="fc" id="L67">                }) &gt; 0;</span>
+    }
+
+    /** 将流转记录标记为已完成并写入完成时间。 */
+    public boolean markCompleted(int id) {
+<span class="pc bpc" id="L72" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE flow_record SET status = 'COMPLETED', &quot;
+                        + &quot;completed_at = datetime('now', 'localtime') WHERE id = ?&quot;,
+<span class="fc" id="L75">                ps -&gt; ps.setInt(1, id)) &gt; 0;</span>
+    }
+
+    private FlowRecord mapRow(ResultSet rs) throws SQLException {
+<span class="fc" id="L79">        return new FlowRecord(</span>
+<span class="fc" id="L80">                rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L81">                rs.getInt(&quot;item_id&quot;),</span>
+<span class="fc" id="L82">                rs.getInt(&quot;buyer_id&quot;),</span>
+<span class="fc" id="L83">                rs.getInt(&quot;seller_id&quot;),</span>
+<span class="fc" id="L84">                FlowStatus.valueOf(rs.getString(&quot;status&quot;)),</span>
+<span class="fc" id="L85">                parseDateTime(rs.getString(&quot;created_at&quot;)),</span>
+<span class="fc" id="L86">                parseDateTime(rs.getString(&quot;completed_at&quot;)));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

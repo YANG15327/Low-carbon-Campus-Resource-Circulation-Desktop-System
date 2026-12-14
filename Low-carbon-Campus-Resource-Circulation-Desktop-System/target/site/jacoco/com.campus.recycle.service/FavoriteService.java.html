@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FavoriteService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.service</a> &gt; <span class="el_source">FavoriteService.java</span></div><h1>FavoriteService.java</h1><pre class="source lang-java linenums">package com.campus.recycle.service;
+
+import com.campus.recycle.dao.FavoriteDao;
+import com.campus.recycle.dao.ItemDao;
+import com.campus.recycle.dao.UserDao;
+import com.campus.recycle.exception.NotFoundException;
+import com.campus.recycle.model.Item;
+
+import java.util.List;
+
+/**
+ * 收藏业务逻辑：收藏 / 取消收藏 / 收藏列表。
+ */
+public class FavoriteService {
+
+    private final FavoriteDao favoriteDao;
+    private final ItemDao itemDao;
+    private final UserDao userDao;
+
+<span class="fc" id="L20">    public FavoriteService(FavoriteDao favoriteDao, ItemDao itemDao, UserDao userDao) {</span>
+<span class="fc" id="L21">        this.favoriteDao = favoriteDao;</span>
+<span class="fc" id="L22">        this.itemDao = itemDao;</span>
+<span class="fc" id="L23">        this.userDao = userDao;</span>
+<span class="fc" id="L24">    }</span>
+
+    /** 收藏物品；重复收藏保持幂等。 */
+    public void add(int userId, int itemId) {
+<span class="fc" id="L28">        requireUser(userId);</span>
+<span class="fc" id="L29">        requireItem(itemId);</span>
+<span class="fc" id="L30">        favoriteDao.add(userId, itemId);</span>
+<span class="fc" id="L31">    }</span>
+
+    public void remove(int userId, int itemId) {
+<span class="fc" id="L34">        favoriteDao.remove(userId, itemId);</span>
+<span class="fc" id="L35">    }</span>
+
+    public boolean isFavorite(int userId, int itemId) {
+<span class="fc" id="L38">        return favoriteDao.exists(userId, itemId);</span>
+    }
+
+    /** 查询某用户收藏的物品列表。 */
+    public List&lt;Item&gt; list(int userId) {
+<span class="fc" id="L43">        requireUser(userId);</span>
+<span class="fc" id="L44">        return favoriteDao.findItemsByUser(userId);</span>
+    }
+
+    /** 查询某用户收藏的物品 ID，用于批量标记列表中的收藏状态。 */
+    public List&lt;Integer&gt; listItemIds(int userId) {
+<span class="fc" id="L49">        return favoriteDao.findItemIdsByUser(userId);</span>
+    }
+
+    private void requireUser(int userId) {
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (userDao.findById(userId).isEmpty()) {</span>
+<span class="fc" id="L54">            throw new NotFoundException(&quot;用户不存在: id=&quot; + userId);</span>
+        }
+<span class="fc" id="L56">    }</span>
+
+    private void requireItem(int itemId) {
+<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (itemDao.findById(itemId).isEmpty()) {</span>
+<span class="fc" id="L60">            throw new NotFoundException(&quot;物品不存在: id=&quot; + itemId);</span>
+        }
+<span class="fc" id="L62">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

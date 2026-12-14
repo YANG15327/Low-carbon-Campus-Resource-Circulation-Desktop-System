@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web.controllers</a> &gt; <span class="el_source">AuthController.java</span></div><h1>AuthController.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web.controllers;
+
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.AppServices;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiException;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.Json;
+import com.campus.recycle.ui.web.JsonViews;
+import com.campus.recycle.ui.web.SessionStore;
+
+/** 认证相关接口：登录、注册、当前用户、退出登录。 */
+public final class AuthController {
+
+    private final AppServices services;
+    private final SessionStore sessions;
+
+<span class="fc" id="L18">    public AuthController(ApiRouter router, AppServices services, SessionStore sessions) {</span>
+<span class="fc" id="L19">        this.services = services;</span>
+<span class="fc" id="L20">        this.sessions = sessions;</span>
+<span class="fc" id="L21">        router.get(&quot;/api/me&quot;, this::me);</span>
+<span class="fc" id="L22">        router.post(&quot;/api/login&quot;, this::login);</span>
+<span class="fc" id="L23">        router.post(&quot;/api/register&quot;, this::register);</span>
+<span class="fc" id="L24">        router.post(&quot;/api/logout&quot;, this::logout);</span>
+<span class="fc" id="L25">    }</span>
+
+    private void me(ApiContext context) throws Exception {
+<span class="fc" id="L28">        User user = context.currentUser();</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (user == null) {</span>
+<span class="fc" id="L30">            context.json(200, Json.obj());</span>
+<span class="fc" id="L31">            return;</span>
+        }
+<span class="fc" id="L33">        context.json(200, new JsonViews(services, user).user(user));</span>
+<span class="fc" id="L34">    }</span>
+
+    private void login(ApiContext context) throws Exception {
+<span class="fc" id="L37">        User user = services.getUserService().login(context.form(&quot;username&quot;), context.form(&quot;password&quot;));</span>
+<span class="fc" id="L38">        String token = sessions.create(user.getId());</span>
+<span class="fc" id="L39">        context.addHeader(&quot;Set-Cookie&quot;, SessionStore.sessionCookie(token));</span>
+<span class="fc" id="L40">        context.json(200, new JsonViews(services, user).user(user));</span>
+<span class="fc" id="L41">    }</span>
+
+    private void register(ApiContext context) throws Exception {
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        if (!context.form(&quot;password&quot;).equals(context.form(&quot;confirm&quot;))) {</span>
+<span class="nc" id="L45">            throw new ApiException(400, &quot;两次输入的密码不一致&quot;);</span>
+        }
+<span class="nc" id="L47">        User user = services.getUserService().register(</span>
+<span class="nc" id="L48">                context.form(&quot;username&quot;), context.form(&quot;password&quot;),</span>
+<span class="nc" id="L49">                context.form(&quot;nickname&quot;), context.form(&quot;email&quot;));</span>
+<span class="nc" id="L50">        String token = sessions.create(user.getId());</span>
+<span class="nc" id="L51">        context.addHeader(&quot;Set-Cookie&quot;, SessionStore.sessionCookie(token));</span>
+<span class="nc" id="L52">        context.json(200, new JsonViews(services, user).user(user));</span>
+<span class="nc" id="L53">    }</span>
+
+    private void logout(ApiContext context) throws Exception {
+<span class="fc" id="L56">        sessions.invalidate(context.sessionToken());</span>
+<span class="fc" id="L57">        context.addHeader(&quot;Set-Cookie&quot;, SessionStore.clearCookie());</span>
+<span class="fc" id="L58">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="fc" id="L59">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

@@ -11,6 +11,7 @@ import com.campus.recycle.model.FlowStatus;
 import com.campus.recycle.model.Item;
 import com.campus.recycle.model.ItemStatus;
 import com.campus.recycle.model.User;
+import com.campus.recycle.util.TransactionTemplate;
 
 import java.util.List;
 
@@ -47,15 +48,17 @@ public class AdminService {
     /** 管理员下架违规物品，取消待处理流转，并对卖家按违规扣分。 */
     public void removeItem(int itemId, int adminId) {
         requireAdmin(adminId);
-        Item item = itemDao.findById(itemId)
-                .orElseThrow(() -> new NotFoundException("物品不存在: id=" + itemId));
-        if (item.getStatus() == ItemStatus.REMOVED) {
-            throw new ValidationException("该物品已下架");
-        }
-        itemDao.updateStatus(itemId, ItemStatus.REMOVED);
-        flowRecordDao.findPendingByItem(itemId)
-                .ifPresent(flow -> flowRecordDao.updateStatus(flow.getId(), FlowStatus.CANCELLED));
-        creditService.applyDelta(item.getSellerId(), -CreditService.VIOLATION_PENALTY);
+        TransactionTemplate.execute(() -> {
+            Item item = itemDao.findById(itemId)
+                    .orElseThrow(() -> new NotFoundException("物品不存在: id=" + itemId));
+            if (item.getStatus() == ItemStatus.REMOVED) {
+                throw new ValidationException("该物品已下架");
+            }
+            itemDao.updateStatus(itemId, ItemStatus.REMOVED);
+            flowRecordDao.findPendingByItem(itemId)
+                    .ifPresent(flow -> flowRecordDao.updateStatus(flow.getId(), FlowStatus.CANCELLED));
+            creditService.applyDelta(item.getSellerId(), -CreditService.VIOLATION_PENALTY);
+        });
     }
 
     public Category createCategory(int adminId, String name, String description) {

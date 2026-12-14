@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ItemDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">ItemDao.java</span></div><h1>ItemDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.Item;
+import com.campus.recycle.model.ItemSearchCriteria;
+import com.campus.recycle.model.ItemStatus;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 闲置物品数据访问对象（DAO 模式），支持动态条件检索。
+ */
+<span class="fc" id="L20">public class ItemDao extends DaoSupport {</span>
+
+    private static final String SELECT_ITEM =
+            &quot;SELECT i.*, EXISTS(SELECT 1 FROM item_image im WHERE im.item_id = i.id) AS has_image &quot;
+                    + &quot;FROM item i&quot;;
+
+    public Optional&lt;Item&gt; findById(int id) {
+<span class="fc" id="L27">        return queryOptional(</span>
+                SELECT_ITEM + &quot; WHERE i.id = ?&quot;,
+<span class="fc" id="L29">                ps -&gt; ps.setInt(1, id),</span>
+                ItemDao::mapRow);
+    }
+
+    public List&lt;Item&gt; findAll() {
+<span class="fc" id="L34">        return queryList(SELECT_ITEM + &quot; ORDER BY i.created_at DESC&quot;, ps -&gt; {</span>
+<span class="fc" id="L35">        }, ItemDao::mapRow);</span>
+    }
+
+    /** 按 ID 集合批量查询，返回 id → 物品的有序映射。 */
+    public Map&lt;Integer, Item&gt; findByIds(Collection&lt;Integer&gt; ids) {
+<span class="pc bpc" id="L40" title="1 of 4 branches missed.">        if (ids == null || ids.isEmpty()) {</span>
+<span class="fc" id="L41">            return Map.of();</span>
+        }
+<span class="fc" id="L43">        Map&lt;Integer, Item&gt; items = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">        for (Item item : queryList(</span>
+<span class="fc" id="L45">                SELECT_ITEM + &quot; WHERE i.id IN (&quot; + placeholders(ids.size()) + &quot;)&quot;,</span>
+<span class="fc" id="L46">                ps -&gt; setInts(ps, ids, 1),</span>
+                ItemDao::mapRow)) {
+<span class="fc" id="L48">            items.put(item.getId(), item);</span>
+<span class="fc" id="L49">        }</span>
+<span class="fc" id="L50">        return items;</span>
+    }
+
+    public List&lt;Item&gt; findBySeller(int sellerId) {
+<span class="fc" id="L54">        return queryList(</span>
+                SELECT_ITEM + &quot; WHERE i.seller_id = ? ORDER BY i.created_at DESC&quot;,
+<span class="fc" id="L56">                ps -&gt; ps.setInt(1, sellerId),</span>
+                ItemDao::mapRow);
+    }
+
+    /**
+     * 动态组合检索条件：分类 / 关键词（名称、描述、标签模糊匹配）/ 价格区间 / 状态 / 卖家。
+     */
+    public List&lt;Item&gt; search(ItemSearchCriteria c) {
+<span class="fc" id="L64">        StringBuilder sql = new StringBuilder(SELECT_ITEM).append(&quot; WHERE 1 = 1&quot;);</span>
+<span class="fc" id="L65">        List&lt;Object&gt; params = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        if (c.getCategoryId() != null) {</span>
+<span class="fc" id="L68">            sql.append(&quot; AND i.category_id = ?&quot;);</span>
+<span class="fc" id="L69">            params.add(c.getCategoryId());</span>
+        }
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        if (c.getSellerId() != null) {</span>
+<span class="fc" id="L72">            sql.append(&quot; AND i.seller_id = ?&quot;);</span>
+<span class="fc" id="L73">            params.add(c.getSellerId());</span>
+        }
+<span class="fc bfc" id="L75" title="All 4 branches covered.">        if (c.getKeyword() != null &amp;&amp; !c.getKeyword().isBlank()) {</span>
+<span class="fc" id="L76">            sql.append(&quot; AND (i.name LIKE ? OR i.description LIKE ? OR i.tags LIKE ?)&quot;);</span>
+<span class="fc" id="L77">            String like = &quot;%&quot; + c.getKeyword().trim() + &quot;%&quot;;</span>
+<span class="fc" id="L78">            params.add(like);</span>
+<span class="fc" id="L79">            params.add(like);</span>
+<span class="fc" id="L80">            params.add(like);</span>
+        }
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        if (c.getMinPrice() != null) {</span>
+<span class="fc" id="L83">            sql.append(&quot; AND i.price &gt;= ?&quot;);</span>
+<span class="fc" id="L84">            params.add(c.getMinPrice());</span>
+        }
+<span class="fc bfc" id="L86" title="All 2 branches covered.">        if (c.getMaxPrice() != null) {</span>
+<span class="fc" id="L87">            sql.append(&quot; AND i.price &lt;= ?&quot;);</span>
+<span class="fc" id="L88">            params.add(c.getMaxPrice());</span>
+        }
+<span class="fc bfc" id="L90" title="All 2 branches covered.">        if (c.getStatus() != null) {</span>
+<span class="fc" id="L91">            sql.append(&quot; AND i.status = ?&quot;);</span>
+<span class="fc" id="L92">            params.add(c.getStatus().name());</span>
+        }
+<span class="fc" id="L94">        sql.append(&quot; ORDER BY i.created_at DESC&quot;);</span>
+
+<span class="fc" id="L96">        return queryList(sql.toString(), ps -&gt; {</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            for (int i = 0; i &lt; params.size(); i++) {</span>
+<span class="fc" id="L98">                ps.setObject(i + 1, params.get(i));</span>
+            }
+<span class="fc" id="L100">        }, ItemDao::mapRow);</span>
+    }
+
+    /** 插入物品，返回自增主键。 */
+    public int insert(Item item) {
+<span class="fc" id="L105">        return insert(</span>
+                &quot;INSERT INTO item (seller_id, category_id, name, description, price, status, tags) &quot;
+                        + &quot;VALUES (?, ?, ?, ?, ?, ?, ?)&quot;,
+                ps -&gt; {
+<span class="fc" id="L109">                    ps.setInt(1, item.getSellerId());</span>
+<span class="fc" id="L110">                    ps.setInt(2, item.getCategoryId());</span>
+<span class="fc" id="L111">                    ps.setString(3, item.getName());</span>
+<span class="fc" id="L112">                    setNullableString(ps, 4, item.getDescription());</span>
+<span class="fc" id="L113">                    ps.setDouble(5, item.getPrice());</span>
+<span class="fc" id="L114">                    ps.setString(6, item.getStatus().name());</span>
+<span class="fc" id="L115">                    setNullableString(ps, 7, joinTags(item.getTags()));</span>
+<span class="fc" id="L116">                });</span>
+    }
+
+    /** 全量更新物品信息，并刷新更新时间。 */
+    public boolean update(Item item) {
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE item SET category_id = ?, name = ?, description = ?, price = ?, status = ?, tags = ?, &quot;
+                        + &quot;updated_at = datetime('now', 'localtime') WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L125">                    ps.setInt(1, item.getCategoryId());</span>
+<span class="fc" id="L126">                    ps.setString(2, item.getName());</span>
+<span class="fc" id="L127">                    setNullableString(ps, 3, item.getDescription());</span>
+<span class="fc" id="L128">                    ps.setDouble(4, item.getPrice());</span>
+<span class="fc" id="L129">                    ps.setString(5, item.getStatus().name());</span>
+<span class="fc" id="L130">                    setNullableString(ps, 6, joinTags(item.getTags()));</span>
+<span class="fc" id="L131">                    ps.setInt(7, item.getId());</span>
+<span class="fc" id="L132">                }) &gt; 0;</span>
+    }
+
+    /** 仅更新状态（用于下架、售出等状态流转）。 */
+    public boolean updateStatus(int id, ItemStatus status) {
+<span class="pc bpc" id="L137" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE item SET status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L140">                    ps.setString(1, status.name());</span>
+<span class="fc" id="L141">                    ps.setInt(2, id);</span>
+<span class="fc" id="L142">                }) &gt; 0;</span>
+    }
+
+    public boolean delete(int id) {
+<span class="nc bnc" id="L146" title="All 2 branches missed.">        return update(&quot;DELETE FROM item WHERE id = ?&quot;, ps -&gt; ps.setInt(1, id)) &gt; 0;</span>
+    }
+
+    public boolean existsByCategory(int categoryId) {
+<span class="fc" id="L150">        return queryOptional(</span>
+                &quot;SELECT 1 FROM item WHERE category_id = ? LIMIT 1&quot;,
+<span class="fc" id="L152">                ps -&gt; ps.setInt(1, categoryId),</span>
+<span class="fc" id="L153">                rs -&gt; 1).isPresent();</span>
+    }
+
+    static Item mapRow(ResultSet rs) throws SQLException {
+<span class="fc" id="L157">        return new Item(</span>
+<span class="fc" id="L158">                rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L159">                rs.getInt(&quot;seller_id&quot;),</span>
+<span class="fc" id="L160">                rs.getInt(&quot;category_id&quot;),</span>
+<span class="fc" id="L161">                rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L162">                rs.getString(&quot;description&quot;),</span>
+<span class="fc" id="L163">                rs.getDouble(&quot;price&quot;),</span>
+<span class="fc" id="L164">                ItemStatus.valueOf(rs.getString(&quot;status&quot;)),</span>
+<span class="fc" id="L165">                splitTags(rs.getString(&quot;tags&quot;)),</span>
+<span class="fc" id="L166">                parseDateTime(rs.getString(&quot;created_at&quot;)),</span>
+<span class="fc" id="L167">                parseDateTime(rs.getString(&quot;updated_at&quot;)),</span>
+<span class="fc bfc" id="L168" title="All 2 branches covered.">                rs.getInt(&quot;has_image&quot;) == 1);</span>
+    }
+
+    private static String joinTags(List&lt;String&gt; tags) {
+<span class="pc bpc" id="L172" title="1 of 4 branches missed.">        return tags == null || tags.isEmpty() ? null : String.join(&quot;,&quot;, tags);</span>
+    }
+
+    private static List&lt;String&gt; splitTags(String raw) {
+<span class="pc bpc" id="L176" title="1 of 4 branches missed.">        if (raw == null || raw.isBlank()) {</span>
+<span class="fc" id="L177">            return List.of();</span>
+        }
+<span class="fc" id="L179">        return Arrays.stream(raw.split(&quot;,&quot;))</span>
+<span class="fc" id="L180">                .map(String::trim)</span>
+<span class="pc bpc" id="L181" title="1 of 2 branches missed.">                .filter(s -&gt; !s.isEmpty())</span>
+<span class="fc" id="L182">                .toList();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

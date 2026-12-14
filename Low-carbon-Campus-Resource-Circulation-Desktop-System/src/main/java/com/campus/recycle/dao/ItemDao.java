@@ -8,7 +8,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -30,6 +33,21 @@ public class ItemDao extends DaoSupport {
     public List<Item> findAll() {
         return queryList(SELECT_ITEM + " ORDER BY i.created_at DESC", ps -> {
         }, ItemDao::mapRow);
+    }
+
+    /** 按 ID 集合批量查询，返回 id → 物品的有序映射。 */
+    public Map<Integer, Item> findByIds(Collection<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Integer, Item> items = new LinkedHashMap<>();
+        for (Item item : queryList(
+                SELECT_ITEM + " WHERE i.id IN (" + placeholders(ids.size()) + ")",
+                ps -> setInts(ps, ids, 1),
+                ItemDao::mapRow)) {
+            items.put(item.getId(), item);
+        }
+        return items;
     }
 
     public List<Item> findBySeller(int sellerId) {

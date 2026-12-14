@@ -10,8 +10,14 @@ import com.campus.recycle.exception.ValidationException;
 import com.campus.recycle.model.FlowRecord;
 import com.campus.recycle.model.FlowStatus;
 import com.campus.recycle.model.Review;
+import com.campus.recycle.util.TransactionTemplate;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 信用评价业务逻辑：交易完成后双方互评，并按奖惩规则调整被评价人信用分。
@@ -44,26 +50,44 @@ public class ReviewService {
         if (comment != null && comment.length() > 500) {
             throw new ValidationException("评语不能超过 500 个字符");
         }
-        if (userDao.findById(reviewerId).isEmpty()) {
-            throw new NotFoundException("用户不存在: id=" + reviewerId);
-        }
-        FlowRecord flow = flowRecordDao.findById(flowId)
-                .orElseThrow(() -> new NotFoundException("流转记录不存在: id=" + flowId));
-        if (flow.getStatus() != FlowStatus.COMPLETED) {
-            throw new ValidationException("交易完成后才能评价");
-        }
-        if (refundDao.findByFlow(flowId).isPresent()) {
-            throw new ValidationException("该交易已退货，无法评价");
-        }
-        int revieweeId = resolveReviewee(flow, reviewerId);
-        if (reviewDao.findByFlowAndReviewer(flowId, reviewerId).isPresent()) {
-            throw new ValidationException("你已评价过该交易");
-        }
+        return TransactionTemplate.execute(() -> {
+            if (userDao.findById(reviewerId).isEmpty()) {
+                throw new NotFoundException("用户不存在: id=" + reviewerId);
+            }
+            FlowRecord flow = flowRecordDao.findById(flowId)
+                    .orElseThrow(() -> new NotFoundException("流转记录不存在: id=" + flowId));
+            if (flow.getStatus() != FlowStatus.COMPLETED) {
+                throw new ValidationException("交易完成后才能评价");
+            }
+            if (refundDao.findByFlow(flowId).isPresent()) {
+                throw new ValidationException("该交易已退货，无法评价");
+            }
+            int revieweeId = resolveReviewee(flow, reviewerId);
+            if (reviewDao.findByFlowAndReviewer(flowId, reviewerId).isPresent()) {
+                throw new ValidationException("你已评价过该交易");
+            }
 
-        int id = reviewDao.insert(new Review(null, flowId, reviewerId, revieweeId,
-                rating, normalize(comment), null));
-        creditService.applyReviewDelta(revieweeId, rating);
-        return reviewDao.findById(id).orElseThrow(() -> new NotFoundException("评价创建失败"));
+            int id = reviewDao.insert(new Review(null, flowId, reviewerId, revieweeId,
+                    rating, normalize(comment), null));
+            creditService.applyReviewDelta(revieweeId, rating);
+            return reviewDao.findById(id)
+                    .orElseThrow(() -> new NotFoundException("评价创建失败"));
+        });
+    }
+
+    /** 批量查询多条流转记录的评价，按流转记录 ID 分组。 */
+    public Map<Integer, List<Review>> listForFlows(Collection<Integer> flowIds) {
+        Map<Integer, List<Review>> grouped = new LinkedHashMap<>();
+        for (Review review : reviewDao.findByFlowIds(flowIds)) {
+            grouped.computeIfAbsent(review.getFlowRecordId(), key -> new ArrayList<>())
+                    .add(review);
+        }
+        return grouped;
+    }
+
+    /** 批量判断当前用户已评价过哪些流转记录。 */
+    public Set<Integer> reviewedFlowIds(int reviewerId, Collection<Integer> flowIds) {
+        return reviewDao.findReviewedFlowIds(reviewerId, flowIds);
     }
 
     public List<Review> listForFlow(int flowId) {

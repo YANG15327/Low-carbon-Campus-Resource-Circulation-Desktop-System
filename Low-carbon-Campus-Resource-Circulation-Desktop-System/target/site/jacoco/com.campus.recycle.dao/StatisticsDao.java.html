@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>StatisticsDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">StatisticsDao.java</span></div><h1>StatisticsDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.CategoryStat;
+import com.campus.recycle.model.FlowStatus;
+import com.campus.recycle.model.ItemStatus;
+
+import java.util.List;
+
+/**
+ * 统计查询数据访问对象：仅执行聚合查询，不承载业务规则。
+ */
+<span class="fc" id="L12">public class StatisticsDao extends DaoSupport {</span>
+
+    public int countItems() {
+<span class="fc" id="L15">        return count(&quot;SELECT COUNT(*) FROM item&quot;);</span>
+    }
+
+    public int countItemsByStatus(ItemStatus status) {
+<span class="fc" id="L19">        return queryOptional(</span>
+                &quot;SELECT COUNT(*) FROM item WHERE status = ?&quot;,
+<span class="fc" id="L21">                ps -&gt; ps.setString(1, status.name()),</span>
+<span class="fc" id="L22">                rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    public int countUsers() {
+<span class="fc" id="L26">        return count(&quot;SELECT COUNT(*) FROM user&quot;);</span>
+    }
+
+    public int countFavorites() {
+<span class="fc" id="L30">        return count(&quot;SELECT COUNT(*) FROM favorite&quot;);</span>
+    }
+
+    public int countFlows() {
+<span class="fc" id="L34">        return count(&quot;SELECT COUNT(*) FROM flow_record&quot;);</span>
+    }
+
+    public int countFlowsByStatus(FlowStatus status) {
+<span class="fc" id="L38">        return queryOptional(</span>
+                &quot;SELECT COUNT(*) FROM flow_record WHERE status = ?&quot;,
+<span class="fc" id="L40">                ps -&gt; ps.setString(1, status.name()),</span>
+<span class="fc" id="L41">                rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    /** 各分类的物品总数与成交流转数。 */
+    public List&lt;CategoryStat&gt; categoryStats() {
+<span class="fc" id="L46">        return queryList(</span>
+                &quot;SELECT c.id, c.name, COUNT(i.id) AS item_count, &quot;
+                        + &quot;(SELECT COUNT(*) FROM flow_record f JOIN item i2 ON i2.id = f.item_id &quot;
+                        + &quot; WHERE i2.category_id = c.id AND f.status = 'COMPLETED') AS completed_flows &quot;
+                        + &quot;FROM category c LEFT JOIN item i ON i.category_id = c.id &quot;
+                        + &quot;GROUP BY c.id, c.name ORDER BY c.id&quot;,
+                ps -&gt; {
+<span class="fc" id="L53">                },</span>
+<span class="fc" id="L54">                rs -&gt; new CategoryStat(</span>
+<span class="fc" id="L55">                        rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L56">                        rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L57">                        rs.getInt(&quot;item_count&quot;),</span>
+<span class="fc" id="L58">                        rs.getInt(&quot;completed_flows&quot;)));</span>
+    }
+
+    /** 低碳减排估算：按成交流转物品所属分类的减排系数求和（kg CO2e），退货交易不计入。 */
+    public double carbonReductionKg() {
+<span class="fc" id="L63">        return queryOptional(</span>
+                &quot;SELECT COALESCE(SUM(CASE c.name &quot;
+                        + &quot; WHEN '教材书籍' THEN 1.5 WHEN '数码配件' THEN 8.0 &quot;
+                        + &quot; WHEN '文体用品' THEN 3.0 WHEN '生活物资' THEN 2.5 ELSE 2.0 END), 0) &quot;
+                        + &quot;FROM flow_record f JOIN item i ON i.id = f.item_id &quot;
+                        + &quot;JOIN category c ON c.id = i.category_id WHERE f.status = 'COMPLETED' &quot;
+                        + &quot;AND NOT EXISTS (SELECT 1 FROM refund r WHERE r.flow_record_id = f.id)&quot;,
+                ps -&gt; {
+<span class="fc" id="L71">                },</span>
+<span class="fc" id="L72">                rs -&gt; rs.getDouble(1)).orElse(0.0);</span>
+    }
+
+    public int countRefunds() {
+<span class="fc" id="L76">        return count(&quot;SELECT COUNT(*) FROM refund&quot;);</span>
+    }
+
+    public int countRefundsByBuyer(int buyerId) {
+<span class="fc" id="L80">        return queryOptional(</span>
+                &quot;SELECT COUNT(*) FROM refund WHERE buyer_id = ?&quot;,
+<span class="fc" id="L82">                ps -&gt; ps.setInt(1, buyerId),</span>
+<span class="fc" id="L83">                rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    /** 某用户发布的物品数，可按状态过滤。 */
+    public int countItemsBySeller(int sellerId, ItemStatus status) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        if (status == null) {</span>
+<span class="fc" id="L89">            return queryOptional(</span>
+                    &quot;SELECT COUNT(*) FROM item WHERE seller_id = ?&quot;,
+<span class="fc" id="L91">                    ps -&gt; ps.setInt(1, sellerId),</span>
+<span class="fc" id="L92">                    rs -&gt; rs.getInt(1)).orElse(0);</span>
+        }
+<span class="fc" id="L94">        return queryOptional(</span>
+                &quot;SELECT COUNT(*) FROM item WHERE seller_id = ? AND status = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L97">                    ps.setInt(1, sellerId);</span>
+<span class="fc" id="L98">                    ps.setString(2, status.name());</span>
+<span class="fc" id="L99">                },</span>
+<span class="fc" id="L100">                rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    /** 某用户作为买家 / 卖家已完成的成交笔数。 */
+    public int countCompletedFlows(int userId, boolean asBuyer) {
+<span class="fc" id="L105">        return queryOptional(</span>
+                &quot;SELECT COUNT(*) FROM flow_record WHERE status = 'COMPLETED' AND &quot;
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                        + (asBuyer ? &quot;buyer_id&quot; : &quot;seller_id&quot;) + &quot; = ?&quot;,</span>
+<span class="fc" id="L108">                ps -&gt; ps.setInt(1, userId),</span>
+<span class="fc" id="L109">                rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    public int countFavoritesByUser(int userId) {
+<span class="fc" id="L113">        return queryOptional(</span>
+                &quot;SELECT COUNT(*) FROM favorite WHERE user_id = ?&quot;,
+<span class="fc" id="L115">                ps -&gt; ps.setInt(1, userId),</span>
+<span class="fc" id="L116">                rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+
+    /** 某用户卖出且未退货物品的低碳减排估算（kg CO2e）。 */
+    public double carbonReductionBySeller(int sellerId) {
+<span class="fc" id="L121">        return queryOptional(</span>
+                &quot;SELECT COALESCE(SUM(CASE c.name &quot;
+                        + &quot; WHEN '教材书籍' THEN 1.5 WHEN '数码配件' THEN 8.0 &quot;
+                        + &quot; WHEN '文体用品' THEN 3.0 WHEN '生活物资' THEN 2.5 ELSE 2.0 END), 0) &quot;
+                        + &quot;FROM flow_record f JOIN item i ON i.id = f.item_id &quot;
+                        + &quot;JOIN category c ON c.id = i.category_id &quot;
+                        + &quot;WHERE f.status = 'COMPLETED' AND i.seller_id = ? &quot;
+                        + &quot;AND NOT EXISTS (SELECT 1 FROM refund r WHERE r.flow_record_id = f.id)&quot;,
+<span class="fc" id="L129">                ps -&gt; ps.setInt(1, sellerId),</span>
+<span class="fc" id="L130">                rs -&gt; rs.getDouble(1)).orElse(0.0);</span>
+    }
+
+    /** 某用户发布物品按分类的物品数与卖出数。 */
+    public List&lt;CategoryStat&gt; categoryStatsBySeller(int sellerId) {
+<span class="fc" id="L135">        return queryList(</span>
+                &quot;SELECT c.id, c.name, COUNT(i.id) AS item_count, &quot;
+                        + &quot;(SELECT COUNT(*) FROM flow_record f JOIN item i2 ON i2.id = f.item_id &quot;
+                        + &quot; WHERE i2.category_id = c.id AND i2.seller_id = ? &quot;
+                        + &quot; AND f.status = 'COMPLETED') AS completed_flows &quot;
+                        + &quot;FROM category c LEFT JOIN item i ON i.category_id = c.id AND i.seller_id = ? &quot;
+                        + &quot;GROUP BY c.id, c.name ORDER BY c.id&quot;,
+                ps -&gt; {
+<span class="fc" id="L143">                    ps.setInt(1, sellerId);</span>
+<span class="fc" id="L144">                    ps.setInt(2, sellerId);</span>
+<span class="fc" id="L145">                },</span>
+<span class="fc" id="L146">                rs -&gt; new CategoryStat(</span>
+<span class="fc" id="L147">                        rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L148">                        rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L149">                        rs.getInt(&quot;item_count&quot;),</span>
+<span class="fc" id="L150">                        rs.getInt(&quot;completed_flows&quot;)));</span>
+    }
+
+    private int count(String sql) {
+<span class="fc" id="L154">        return queryOptional(sql, ps -&gt; {</span>
+<span class="fc" id="L155">        }, rs -&gt; rs.getInt(1)).orElse(0);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

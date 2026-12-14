@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CategoryDao.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.dao</a> &gt; <span class="el_source">CategoryDao.java</span></div><h1>CategoryDao.java</h1><pre class="source lang-java linenums">package com.campus.recycle.dao;
+
+import com.campus.recycle.model.Category;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 物品分类数据访问对象（DAO 模式）。
+ */
+<span class="fc" id="L13">public class CategoryDao extends DaoSupport {</span>
+
+    public Optional&lt;Category&gt; findById(int id) {
+<span class="fc" id="L16">        return queryOptional(</span>
+                &quot;SELECT * FROM category WHERE id = ?&quot;,
+<span class="fc" id="L18">                ps -&gt; ps.setInt(1, id),</span>
+                this::mapRow);
+    }
+
+    public Optional&lt;Category&gt; findByName(String name) {
+<span class="fc" id="L23">        return queryOptional(</span>
+                &quot;SELECT * FROM category WHERE name = ?&quot;,
+<span class="fc" id="L25">                ps -&gt; ps.setString(1, name),</span>
+                this::mapRow);
+    }
+
+    public List&lt;Category&gt; findAll() {
+<span class="fc" id="L30">        return queryList(&quot;SELECT * FROM category ORDER BY id&quot;, ps -&gt; {</span>
+<span class="fc" id="L31">        }, this::mapRow);</span>
+    }
+
+    public int insert(Category category) {
+<span class="fc" id="L35">        return insert(</span>
+                &quot;INSERT INTO category (name, description) VALUES (?, ?)&quot;,
+                ps -&gt; {
+<span class="fc" id="L38">                    ps.setString(1, category.getName());</span>
+<span class="fc" id="L39">                    setNullableString(ps, 2, category.getDescription());</span>
+<span class="fc" id="L40">                });</span>
+    }
+
+    public boolean update(Category category) {
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">        return update(</span>
+                &quot;UPDATE category SET name = ?, description = ? WHERE id = ?&quot;,
+                ps -&gt; {
+<span class="fc" id="L47">                    ps.setString(1, category.getName());</span>
+<span class="fc" id="L48">                    setNullableString(ps, 2, category.getDescription());</span>
+<span class="fc" id="L49">                    ps.setInt(3, category.getId());</span>
+<span class="fc" id="L50">                }) &gt; 0;</span>
+    }
+
+    public boolean delete(int id) {
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">        return update(&quot;DELETE FROM category WHERE id = ?&quot;, ps -&gt; ps.setInt(1, id)) &gt; 0;</span>
+    }
+
+    private Category mapRow(ResultSet rs) throws SQLException {
+<span class="fc" id="L58">        return new Category(</span>
+<span class="fc" id="L59">                rs.getInt(&quot;id&quot;),</span>
+<span class="fc" id="L60">                rs.getString(&quot;name&quot;),</span>
+<span class="fc" id="L61">                rs.getString(&quot;description&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

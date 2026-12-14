@@ -93,4 +93,18 @@ class ItemDaoTest extends TestDatabaseSupport {
         assertTrue(itemDao.updateStatus(id, ItemStatus.REMOVED));
         assertEquals(ItemStatus.REMOVED, itemDao.findById(id).orElseThrow().getStatus());
     }
+
+    @Test
+    void findByIdsReturnsRequestedItemsAndIgnoresMissingIds() {
+        int first = insertItem("物品甲", 10, 1, ItemStatus.AVAILABLE, List.of());
+        int second = insertItem("物品乙", 20, 2, ItemStatus.AVAILABLE, List.of());
+        insertItem("物品丙", 30, 3, ItemStatus.AVAILABLE, List.of());
+
+        var found = itemDao.findByIds(List.of(first, second, 999));
+
+        assertEquals(2, found.size());
+        assertEquals("物品甲", found.get(first).getName());
+        assertEquals("物品乙", found.get(second).getName());
+        assertTrue(itemDao.findByIds(List.of()).isEmpty());
+    }
 }

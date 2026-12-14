@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReviewService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.service</a> &gt; <span class="el_source">ReviewService.java</span></div><h1>ReviewService.java</h1><pre class="source lang-java linenums">package com.campus.recycle.service;
+
+import com.campus.recycle.dao.FlowRecordDao;
+import com.campus.recycle.dao.RefundDao;
+import com.campus.recycle.dao.ReviewDao;
+import com.campus.recycle.dao.UserDao;
+import com.campus.recycle.exception.NotFoundException;
+import com.campus.recycle.exception.PermissionDeniedException;
+import com.campus.recycle.exception.ValidationException;
+import com.campus.recycle.model.FlowRecord;
+import com.campus.recycle.model.FlowStatus;
+import com.campus.recycle.model.Review;
+import com.campus.recycle.util.TransactionTemplate;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 信用评价业务逻辑：交易完成后双方互评，并按奖惩规则调整被评价人信用分。
+ */
+public class ReviewService {
+
+    private final ReviewDao reviewDao;
+    private final FlowRecordDao flowRecordDao;
+    private final UserDao userDao;
+    private final CreditService creditService;
+    private final RefundDao refundDao;
+
+    public ReviewService(ReviewDao reviewDao, FlowRecordDao flowRecordDao, UserDao userDao,
+<span class="fc" id="L34">                         CreditService creditService, RefundDao refundDao) {</span>
+<span class="fc" id="L35">        this.reviewDao = reviewDao;</span>
+<span class="fc" id="L36">        this.flowRecordDao = flowRecordDao;</span>
+<span class="fc" id="L37">        this.userDao = userDao;</span>
+<span class="fc" id="L38">        this.creditService = creditService;</span>
+<span class="fc" id="L39">        this.refundDao = refundDao;</span>
+<span class="fc" id="L40">    }</span>
+
+    /**
+     * 提交评价：仅已完成交易的买卖双方可评价对方，且同一交易每位参与者只能评价一次。
+     * 5 星 +4、4 星 +2、3 星不变、2 星 −1、1 星 −2，整体以奖励为主。
+     */
+    public Review submit(int flowId, int reviewerId, int rating, String comment) {
+<span class="fc bfc" id="L47" title="All 4 branches covered.">        if (rating &lt; 1 || rating &gt; 5) {</span>
+<span class="fc" id="L48">            throw new ValidationException(&quot;评分必须为 1-5 星&quot;);</span>
+        }
+<span class="pc bpc" id="L50" title="1 of 4 branches missed.">        if (comment != null &amp;&amp; comment.length() &gt; 500) {</span>
+<span class="fc" id="L51">            throw new ValidationException(&quot;评语不能超过 500 个字符&quot;);</span>
+        }
+<span class="fc" id="L53">        return TransactionTemplate.execute(() -&gt; {</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">            if (userDao.findById(reviewerId).isEmpty()) {</span>
+<span class="nc" id="L55">                throw new NotFoundException(&quot;用户不存在: id=&quot; + reviewerId);</span>
+            }
+<span class="fc" id="L57">            FlowRecord flow = flowRecordDao.findById(flowId)</span>
+<span class="pc" id="L58">                    .orElseThrow(() -&gt; new NotFoundException(&quot;流转记录不存在: id=&quot; + flowId));</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            if (flow.getStatus() != FlowStatus.COMPLETED) {</span>
+<span class="fc" id="L60">                throw new ValidationException(&quot;交易完成后才能评价&quot;);</span>
+            }
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            if (refundDao.findByFlow(flowId).isPresent()) {</span>
+<span class="fc" id="L63">                throw new ValidationException(&quot;该交易已退货，无法评价&quot;);</span>
+            }
+<span class="fc" id="L65">            int revieweeId = resolveReviewee(flow, reviewerId);</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">            if (reviewDao.findByFlowAndReviewer(flowId, reviewerId).isPresent()) {</span>
+<span class="fc" id="L67">                throw new ValidationException(&quot;你已评价过该交易&quot;);</span>
+            }
+
+<span class="fc" id="L70">            int id = reviewDao.insert(new Review(null, flowId, reviewerId, revieweeId,</span>
+<span class="fc" id="L71">                    rating, normalize(comment), null));</span>
+<span class="fc" id="L72">            creditService.applyReviewDelta(revieweeId, rating);</span>
+<span class="fc" id="L73">            return reviewDao.findById(id)</span>
+<span class="pc" id="L74">                    .orElseThrow(() -&gt; new NotFoundException(&quot;评价创建失败&quot;));</span>
+        });
+    }
+
+    /** 批量查询多条流转记录的评价，按流转记录 ID 分组。 */
+    public Map&lt;Integer, List&lt;Review&gt;&gt; listForFlows(Collection&lt;Integer&gt; flowIds) {
+<span class="fc" id="L80">        Map&lt;Integer, List&lt;Review&gt;&gt; grouped = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        for (Review review : reviewDao.findByFlowIds(flowIds)) {</span>
+<span class="fc" id="L82">            grouped.computeIfAbsent(review.getFlowRecordId(), key -&gt; new ArrayList&lt;&gt;())</span>
+<span class="fc" id="L83">                    .add(review);</span>
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">        return grouped;</span>
+    }
+
+    /** 批量判断当前用户已评价过哪些流转记录。 */
+    public Set&lt;Integer&gt; reviewedFlowIds(int reviewerId, Collection&lt;Integer&gt; flowIds) {
+<span class="fc" id="L90">        return reviewDao.findReviewedFlowIds(reviewerId, flowIds);</span>
+    }
+
+    public List&lt;Review&gt; listForFlow(int flowId) {
+<span class="fc" id="L94">        return reviewDao.findByFlow(flowId);</span>
+    }
+
+    public List&lt;Review&gt; listReceived(int userId) {
+<span class="fc" id="L98">        return reviewDao.findByReviewee(userId);</span>
+    }
+
+    public double averageRating(int userId) {
+<span class="fc" id="L102">        return reviewDao.averageRating(userId);</span>
+    }
+
+    public boolean hasReviewed(int flowId, int reviewerId) {
+<span class="fc" id="L106">        return reviewDao.findByFlowAndReviewer(flowId, reviewerId).isPresent();</span>
+    }
+
+    private int resolveReviewee(FlowRecord flow, int reviewerId) {
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        if (flow.getBuyerId() == reviewerId) {</span>
+<span class="fc" id="L111">            return flow.getSellerId();</span>
+        }
+<span class="fc bfc" id="L113" title="All 2 branches covered.">        if (flow.getSellerId() == reviewerId) {</span>
+<span class="fc" id="L114">            return flow.getBuyerId();</span>
+        }
+<span class="fc" id="L116">        throw new PermissionDeniedException(&quot;只有交易双方可以评价&quot;);</span>
+    }
+
+    private static String normalize(String comment) {
+<span class="pc bpc" id="L120" title="1 of 4 branches missed.">        if (comment == null || comment.isBlank()) {</span>
+<span class="fc" id="L121">            return null;</span>
+        }
+<span class="fc" id="L123">        return comment.trim();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

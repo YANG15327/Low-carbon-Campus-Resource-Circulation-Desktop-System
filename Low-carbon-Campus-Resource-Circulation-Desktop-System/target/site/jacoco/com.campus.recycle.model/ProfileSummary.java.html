@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProfileSummary.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.model</a> &gt; <span class="el_source">ProfileSummary.java</span></div><h1>ProfileSummary.java</h1><pre class="source lang-java linenums">package com.campus.recycle.model;
+
+import java.util.List;
+
+/**
+ * 个人中心汇总：账号信息、信用分状态与个人交易/收藏/评价数据。
+ */
+public final class ProfileSummary {
+
+    private final User user;
+    private final int publishedItems;
+    private final int soldItems;
+    private final int completedAsBuyer;
+    private final int completedAsSeller;
+    private final int favoriteItems;
+    private final double averageRating;
+    private final int reviewCount;
+    private final List&lt;Review&gt; reviews;
+
+    public ProfileSummary(User user, int publishedItems, int soldItems, int completedAsBuyer,
+                          int completedAsSeller, int favoriteItems, double averageRating,
+<span class="fc" id="L22">                          int reviewCount, List&lt;Review&gt; reviews) {</span>
+<span class="fc" id="L23">        this.user = user;</span>
+<span class="fc" id="L24">        this.publishedItems = publishedItems;</span>
+<span class="fc" id="L25">        this.soldItems = soldItems;</span>
+<span class="fc" id="L26">        this.completedAsBuyer = completedAsBuyer;</span>
+<span class="fc" id="L27">        this.completedAsSeller = completedAsSeller;</span>
+<span class="fc" id="L28">        this.favoriteItems = favoriteItems;</span>
+<span class="fc" id="L29">        this.averageRating = averageRating;</span>
+<span class="fc" id="L30">        this.reviewCount = reviewCount;</span>
+<span class="pc bpc" id="L31" title="1 of 2 branches missed.">        this.reviews = reviews == null ? List.of() : List.copyOf(reviews);</span>
+<span class="fc" id="L32">    }</span>
+
+    public User getUser() {
+<span class="fc" id="L35">        return user;</span>
+    }
+
+    public int getPublishedItems() {
+<span class="fc" id="L39">        return publishedItems;</span>
+    }
+
+    public int getSoldItems() {
+<span class="fc" id="L43">        return soldItems;</span>
+    }
+
+    public int getCompletedAsBuyer() {
+<span class="fc" id="L47">        return completedAsBuyer;</span>
+    }
+
+    public int getCompletedAsSeller() {
+<span class="fc" id="L51">        return completedAsSeller;</span>
+    }
+
+    public int getFavoriteItems() {
+<span class="fc" id="L55">        return favoriteItems;</span>
+    }
+
+    public double getAverageRating() {
+<span class="fc" id="L59">        return averageRating;</span>
+    }
+
+    public int getReviewCount() {
+<span class="fc" id="L63">        return reviewCount;</span>
+    }
+
+    public List&lt;Review&gt; getReviews() {
+<span class="fc" id="L67">        return reviews;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

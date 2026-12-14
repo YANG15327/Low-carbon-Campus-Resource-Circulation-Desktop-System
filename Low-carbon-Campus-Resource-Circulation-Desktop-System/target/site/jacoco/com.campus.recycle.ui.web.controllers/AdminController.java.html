@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdminController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.ui.web.controllers</a> &gt; <span class="el_source">AdminController.java</span></div><h1>AdminController.java</h1><pre class="source lang-java linenums">package com.campus.recycle.ui.web.controllers;
+
+import com.campus.recycle.model.Category;
+import com.campus.recycle.model.User;
+import com.campus.recycle.ui.AppServices;
+import com.campus.recycle.ui.web.ApiContext;
+import com.campus.recycle.ui.web.ApiRouter;
+import com.campus.recycle.ui.web.Json;
+import com.campus.recycle.ui.web.JsonViews;
+
+/** 管理员后台接口：用户、物品与分类维护。 */
+public final class AdminController {
+
+    private final AppServices services;
+
+<span class="fc" id="L16">    public AdminController(ApiRouter router, AppServices services) {</span>
+<span class="fc" id="L17">        this.services = services;</span>
+<span class="fc" id="L18">        router.get(&quot;/api/admin/users&quot;, this::users);</span>
+<span class="fc" id="L19">        router.get(&quot;/api/admin/items&quot;, this::items);</span>
+<span class="fc" id="L20">        router.post(&quot;/api/admin/items/{id}/remove&quot;, this::removeItem);</span>
+<span class="fc" id="L21">        router.post(&quot;/api/admin/categories&quot;, this::createCategory);</span>
+<span class="fc" id="L22">        router.post(&quot;/api/admin/categories/{id}/delete&quot;, this::deleteCategory);</span>
+<span class="fc" id="L23">    }</span>
+
+    private void users(ApiContext context) throws Exception {
+<span class="fc" id="L26">        User admin = context.requireAdmin();</span>
+<span class="fc" id="L27">        JsonViews views = new JsonViews(services, admin);</span>
+<span class="fc" id="L28">        context.json(200, views.users(services.getAdminService().listUsers(admin.getId())));</span>
+<span class="fc" id="L29">    }</span>
+
+    private void items(ApiContext context) throws Exception {
+<span class="fc" id="L32">        User admin = context.requireAdmin();</span>
+<span class="fc" id="L33">        JsonViews views = new JsonViews(services, admin);</span>
+<span class="fc" id="L34">        context.json(200, views.items(services.getAdminService().listItems(admin.getId())));</span>
+<span class="fc" id="L35">    }</span>
+
+    private void removeItem(ApiContext context) throws Exception {
+<span class="nc" id="L38">        User admin = context.requireAdmin();</span>
+<span class="nc" id="L39">        services.getAdminService().removeItem(context.pathInt(&quot;id&quot;), admin.getId());</span>
+<span class="nc" id="L40">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="nc" id="L41">    }</span>
+
+    private void createCategory(ApiContext context) throws Exception {
+<span class="nc" id="L44">        User admin = context.requireAdmin();</span>
+<span class="nc" id="L45">        Category category = services.getAdminService().createCategory(admin.getId(),</span>
+<span class="nc" id="L46">                context.form(&quot;name&quot;), context.form(&quot;description&quot;));</span>
+<span class="nc" id="L47">        context.json(200, new JsonViews(services, admin).category(category));</span>
+<span class="nc" id="L48">    }</span>
+
+    private void deleteCategory(ApiContext context) throws Exception {
+<span class="nc" id="L51">        User admin = context.requireAdmin();</span>
+<span class="nc" id="L52">        services.getAdminService().deleteCategory(admin.getId(), context.pathInt(&quot;id&quot;));</span>
+<span class="nc" id="L53">        context.json(200, Json.obj().put(&quot;ok&quot;, true));</span>
+<span class="nc" id="L54">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

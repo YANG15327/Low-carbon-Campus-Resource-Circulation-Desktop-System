@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CategoryService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Low-carbon Campus Resource Circulation Desktop System</a> &gt; <a href="index.source.html" class="el_package">com.campus.recycle.service</a> &gt; <span class="el_source">CategoryService.java</span></div><h1>CategoryService.java</h1><pre class="source lang-java linenums">package com.campus.recycle.service;
+
+import com.campus.recycle.dao.CategoryDao;
+import com.campus.recycle.dao.ItemDao;
+import com.campus.recycle.exception.DuplicateResourceException;
+import com.campus.recycle.exception.NotFoundException;
+import com.campus.recycle.exception.ValidationException;
+import com.campus.recycle.model.Category;
+import com.campus.recycle.util.Validator;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 物品分类业务逻辑：增删改查，维护分类名唯一性及删除约束。
+ */
+public class CategoryService {
+
+    private final CategoryDao categoryDao;
+    private final ItemDao itemDao;
+
+<span class="fc" id="L22">    public CategoryService(CategoryDao categoryDao, ItemDao itemDao) {</span>
+<span class="fc" id="L23">        this.categoryDao = categoryDao;</span>
+<span class="fc" id="L24">        this.itemDao = itemDao;</span>
+<span class="fc" id="L25">    }</span>
+
+    public Category create(String name, String description) {
+<span class="fc" id="L28">        Validator.requireText(name, &quot;分类名称&quot;, 30);</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (categoryDao.findByName(name).isPresent()) {</span>
+<span class="fc" id="L30">            throw new DuplicateResourceException(&quot;分类已存在: &quot; + name);</span>
+        }
+<span class="fc" id="L32">        Category category = new Category(null, name, description);</span>
+<span class="fc" id="L33">        int id = categoryDao.insert(category);</span>
+<span class="pc" id="L34">        return categoryDao.findById(id).orElseThrow(() -&gt; new NotFoundException(&quot;分类创建失败&quot;));</span>
+    }
+
+    public Category update(int id, String name, String description) {
+<span class="fc" id="L38">        Validator.requireText(name, &quot;分类名称&quot;, 30);</span>
+<span class="fc" id="L39">        requireExist(id);</span>
+<span class="pc bpc" id="L40" title="3 of 4 branches missed.">        if (categoryDao.findByName(name).filter(c -&gt; c.getId() != id).isPresent()) {</span>
+<span class="nc" id="L41">            throw new DuplicateResourceException(&quot;分类名已存在: &quot; + name);</span>
+        }
+<span class="fc" id="L43">        Category category = new Category(id, name, description);</span>
+<span class="fc" id="L44">        categoryDao.update(category);</span>
+<span class="fc" id="L45">        return categoryDao.findById(id).orElseThrow();</span>
+    }
+
+    /** 删除分类：若该分类下仍有物品则拒绝删除，避免悬挂引用。 */
+    public void delete(int id) {
+<span class="fc" id="L50">        requireExist(id);</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">        if (itemDao.existsByCategory(id)) {</span>
+<span class="fc" id="L52">            throw new ValidationException(&quot;该分类下仍有物品，无法删除&quot;);</span>
+        }
+<span class="fc" id="L54">        categoryDao.delete(id);</span>
+<span class="fc" id="L55">    }</span>
+
+    public List&lt;Category&gt; findAll() {
+<span class="fc" id="L58">        return categoryDao.findAll();</span>
+    }
+
+    public Optional&lt;Category&gt; findById(int id) {
+<span class="nc" id="L62">        return categoryDao.findById(id);</span>
+    }
+
+    public Optional&lt;Category&gt; findByName(String name) {
+<span class="fc" id="L66">        return categoryDao.findByName(name);</span>
+    }
+
+    private Category requireExist(int id) {
+<span class="fc" id="L70">        return categoryDao.findById(id)</span>
+<span class="pc" id="L71">                .orElseThrow(() -&gt; new NotFoundException(&quot;分类不存在: id=&quot; + id));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
